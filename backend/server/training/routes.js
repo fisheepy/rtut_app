@@ -84,7 +84,33 @@ function createTrainingRouter({ uri, databaseName, requireTrainingSession }) {
 
   router.use(requireTrainingSession);
 
-  router.get('/employees', async (_req, res) => {
+  router.put('/dashboard/monthly-years/:year/visibility', async (req, res) => {
+    if (String(req.adminSession?.email || '').trim().toLowerCase() !== 'myu@royaltrailersales.com') {
+      return res.status(403).json({ error: 'Only Myra Yu can change the shared Monthly Training year display.' });
+    }
+    const year = String(req.params.year || '').trim();
+    if (!/^\d{4}$/.test(year) || typeof req.body?.hidden !== 'boolean') {
+      return res.status(400).json({ error: 'Select a valid Monthly Training year and visibility.' });
+    }
+    const client = createClient();
+    try {
+      await client.connect();
+      const collection = client.db(databaseName).collection('training_dashboard_settings');
+      const update = req.body.hidden
+        ? { $addToSet: { hiddenMonthlyTrainingYears: year }, $set: { updatedAt: new Date(), updatedBy: req.adminSession.email } }
+        : { $pull: { hiddenMonthlyTrainingYears: year }, $set: { updatedAt: new Date(), updatedBy: req.adminSession.email } };
+      await collection.updateOne({ _id: 'monthly-training-year-visibility' }, update, { upsert: true });
+      const settings = await collection.findOne({ _id: 'monthly-training-year-visibility' });
+      return res.json({ hiddenMonthlyTrainingYears: settings?.hiddenMonthlyTrainingYears || [] });
+    } catch (error) {
+      console.error('Unable to update Monthly Training year visibility:', error);
+      return res.status(500).json({ error: 'The shared Monthly Training year display could not be updated.' });
+    } finally {
+      await client.close();
+    }
+  });
+
+  router.get('/employees', async (req, res) => {
     const client = createClient();
 
     try {
@@ -92,6 +118,7 @@ function createTrainingRouter({ uri, databaseName, requireTrainingSession }) {
       const db = client.db(databaseName);
       const orientationLibraries = await getOrientationLibraries(db);
       const monthlyTopics = await getMonthlyTopics(db);
+      const dashboardSettings = await db.collection('training_dashboard_settings').findOne({ _id: 'monthly-training-year-visibility' });
       const employees = await db.collection('employees').find({}).project({
         'First Name': 1,
         'Last Name': 1,
@@ -172,6 +199,8 @@ function createTrainingRouter({ uri, databaseName, requireTrainingSession }) {
         trainingTypes: ['Orientation Training', 'Monthly Training'],
         orientationLibraries,
         monthlyTopics,
+        viewerEmail: String(req.adminSession?.email || '').trim().toLowerCase(),
+        hiddenMonthlyTrainingYears: dashboardSettings?.hiddenMonthlyTrainingYears || [],
       });
     } catch (error) {
       console.error('Unable to load training employees:', error);

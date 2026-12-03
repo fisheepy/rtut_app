@@ -441,6 +441,9 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
   const [employees, setEmployees] = useState<TrainingEmployee[]>([])
   const [orientationLibraries, setOrientationLibraries] = useState<OrientationLibrary[]>([])
   const [monthlyTopics, setMonthlyTopics] = useState<MonthlyTopic[]>([])
+  const [viewerEmail, setViewerEmail] = useState('')
+  const [hiddenMonthlyTrainingYears, setHiddenMonthlyTrainingYears] = useState<string[]>([])
+  const [isSavingYearVisibility, setIsSavingYearVisibility] = useState(false)
   const [source, setSource] = useState('')
   const [search, setSearch] = useState('')
   const [view, setView] = useState<'active' | 'terminated'>('active')
@@ -512,6 +515,8 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
       setEmployees(response.data.employees || [])
       setOrientationLibraries(response.data.orientationLibraries || [])
       setMonthlyTopics(response.data.monthlyTopics || [])
+      setViewerEmail(response.data.viewerEmail || '')
+      setHiddenMonthlyTrainingYears(response.data.hiddenMonthlyTrainingYears || [])
       setSource(response.data.source || '')
     } catch (requestError: any) {
       if (requestError.response?.status === 401) {
@@ -562,7 +567,27 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
   const monthlyYears = useMemo(() => Array.from(new Set([
     String(new Date().getFullYear()),
     ...allMonthlyTopics.map((topic) => topic.targetDate?.slice(0, 4)).filter((year): year is string => Boolean(year)),
-  ])).sort((left, right) => right.localeCompare(left)), [allMonthlyTopics])
+  ])).filter((year) => !hiddenMonthlyTrainingYears.includes(year)).sort((left, right) => right.localeCompare(left)), [allMonthlyTopics, hiddenMonthlyTrainingYears])
+  const previousMonthlyTrainingYear = String(new Date().getFullYear() - 1)
+  const previousMonthlyTrainingHidden = hiddenMonthlyTrainingYears.includes(previousMonthlyTrainingYear)
+
+  async function togglePreviousMonthlyTrainingYear() {
+    setIsSavingYearVisibility(true)
+    setError('')
+    try {
+      const response = await api.put(`/training/dashboard/monthly-years/${previousMonthlyTrainingYear}/visibility`, { hidden: !previousMonthlyTrainingHidden })
+      const hiddenYears = response.data.hiddenMonthlyTrainingYears || []
+      setHiddenMonthlyTrainingYears(hiddenYears)
+      if (hiddenYears.includes(selectedMonthlyYear)) {
+        setSelectedMonthlyYear(String(new Date().getFullYear()))
+        setColumnFilters(emptyColumnFilters)
+      }
+    } catch (requestError: any) {
+      setError(requestError.response?.data?.error || 'The Monthly Training year display could not be updated.')
+    } finally {
+      setIsSavingYearVisibility(false)
+    }
+  }
 
   const displayedMonthlyTopics = useMemo(() => monthlyTopics.filter((topic) => (
     topic.targetDate?.slice(0, 4) === selectedMonthlyYear
@@ -1382,6 +1407,16 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
                 {monthlyYears.map((year) => <option key={year} value={year}>{year}{year === String(new Date().getFullYear()) ? ' (Current)' : ' History'}</option>)}
               </select>
             </label>
+            {viewerEmail === 'myu@royaltrailersales.com' ? (
+              <button
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
+                disabled={isSavingYearVisibility}
+                onClick={togglePreviousMonthlyTrainingYear}
+                type="button"
+              >
+                {previousMonthlyTrainingHidden ? `Show ${previousMonthlyTrainingYear} Monthly Training` : `Hide ${previousMonthlyTrainingYear} Monthly Training`}
+              </button>
+            ) : null}
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>Employee Name stays visible while you scroll horizontally. Open a filter below any heading and check one or more values.</span>
