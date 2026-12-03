@@ -550,6 +550,7 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
     monthlyTopics.forEach((topic) => byId.set(topic.id, topic))
     return Array.from(byId.values()).filter((topic) => !isTestMonthlyTopic(topic.name))
   }, [employees, monthlyTopics])
+  const activeMonthlyTopicIds = useMemo(() => new Set(monthlyTopics.map((topic) => topic.id)), [monthlyTopics])
 
   const allOrientationLibraries = useMemo(() => {
     const byId = new Map<string, OrientationLibrary>()
@@ -563,9 +564,9 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
     ...allMonthlyTopics.map((topic) => topic.targetDate?.slice(0, 4)).filter((year): year is string => Boolean(year)),
   ])).sort((left, right) => right.localeCompare(left)), [allMonthlyTopics])
 
-  const displayedMonthlyTopics = useMemo(() => allMonthlyTopics.filter((topic) => (
+  const displayedMonthlyTopics = useMemo(() => monthlyTopics.filter((topic) => (
     topic.targetDate?.slice(0, 4) === selectedMonthlyYear
-  )).sort((left, right) => left.targetDate.localeCompare(right.targetDate) || left.name.localeCompare(right.name)), [allMonthlyTopics, selectedMonthlyYear])
+  )).sort((left, right) => left.targetDate.localeCompare(right.targetDate) || left.name.localeCompare(right.name)), [monthlyTopics, selectedMonthlyYear])
 
   const allColumns = useMemo(() => [
     ...columns,
@@ -1008,7 +1009,8 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
           return !progress?.completedAt
         }))
         : []
-      const incompleteMonthlyTopics = employee.training.monthly.assignments.filter((assignment) => !isTestMonthlyTopic(assignment.topic.name)
+      const incompleteMonthlyTopics = employee.training.monthly.assignments.filter((assignment) => activeMonthlyTopicIds.has(assignment.topic.id)
+        && !isTestMonthlyTopic(assignment.topic.name)
         && assignment.requirement === 'Required'
         && assignment.topic.targetDate >= yearStart
         && assignment.topic.targetDate <= yearEnd
@@ -1128,7 +1130,7 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
 
   function editMonthly(employee: TrainingEmployee) {
     setMonthlyEmployee(employee)
-    setMonthlyAssignments(JSON.parse(JSON.stringify((employee.training.monthly.assignments || []).filter((assignment) => !isTestMonthlyTopic(assignment.topic.name)))))
+    setMonthlyAssignments(JSON.parse(JSON.stringify((employee.training.monthly.assignments || []).filter((assignment) => activeMonthlyTopicIds.has(assignment.topic.id) && !isTestMonthlyTopic(assignment.topic.name)))))
     setMonthlyError('')
   }
 
@@ -1839,7 +1841,7 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
                     <div className="mt-3 space-y-2">{topicEditor.courses.map((course, index) => (
                       <div className="flex items-center gap-2" key={course.id || `new-monthly-course-${index}`}><input aria-label={`Monthly course ${index + 1}`} className="flex-1 rounded-lg border border-slate-200 px-3 py-2.5 text-sm" onChange={(event) => updateTopicCourse(index, event.target.value)} placeholder="Training course name" value={course.title} /><button aria-label={`Remove monthly course ${index + 1}`} className="rounded-lg p-2.5 text-red-500 hover:bg-red-50" onClick={() => setTopicEditor({ ...topicEditor, courses: topicEditor.courses.filter((_item, courseIndex) => courseIndex !== index) })} type="button"><Trash2 className="h-4 w-4" /></button></div>
                     ))}</div>
-                    {topicPendingDelete?.id === topicEditor.id ? <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4"><div className="font-semibold text-red-800">Delete {topicEditor.name}?</div><p className="mt-1 text-sm text-red-700">Assigned employees keep their historical snapshot. Unassigned copies will be removed.</p><div className="mt-3 flex gap-2"><button className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white" disabled={isSavingTopic} onClick={deleteTopic} type="button">Confirm Delete</button><button className="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700" onClick={() => setTopicPendingDelete(null)} type="button">Keep Topic</button></div></div> : null}
+                    {topicPendingDelete?.id === topicEditor.id ? <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4"><div className="font-semibold text-red-800">Delete {topicEditor.name}?</div><p className="mt-1 text-sm text-red-700">The training will be removed from the active grid and employee editing window. Saved employee records remain available in historical reports.</p><div className="mt-3 flex gap-2"><button className="rounded-lg bg-red-700 px-3 py-2 text-sm font-semibold text-white" disabled={isSavingTopic} onClick={deleteTopic} type="button">Confirm Delete</button><button className="rounded-lg border border-red-200 px-3 py-2 text-sm font-semibold text-red-700" onClick={() => setTopicPendingDelete(null)} type="button">Keep Topic</button></div></div> : null}
                     {topicError ? <div className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{topicError}</div> : null}
                     <div className="mt-6 flex justify-end gap-3 border-t border-slate-200 pt-4"><button className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setTopicEditor(null)} type="button">Cancel</button><button className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={isSavingTopic} type="submit">{isSavingTopic ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Settings className="h-4 w-4" />}Save Topic</button></div>
                   </form>
