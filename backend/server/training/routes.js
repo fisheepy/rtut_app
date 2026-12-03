@@ -85,9 +85,6 @@ function createTrainingRouter({ uri, databaseName, requireTrainingSession }) {
   router.use(requireTrainingSession);
 
   router.put('/dashboard/monthly-years/:year/visibility', async (req, res) => {
-    if (String(req.adminSession?.email || '').trim().toLowerCase() !== 'myu@royaltrailersales.com') {
-      return res.status(403).json({ error: 'Only Myra Yu can change the shared Monthly Training year display.' });
-    }
     const year = String(req.params.year || '').trim();
     if (!/^\d{4}$/.test(year) || typeof req.body?.hidden !== 'boolean') {
       return res.status(400).json({ error: 'Select a valid Monthly Training year and visibility.' });

@@ -1407,7 +1407,7 @@ function TrainingWorkspace({ onLogout }: { onLogout: () => void }) {
                 {monthlyYears.map((year) => <option key={year} value={year}>{year}{year === String(new Date().getFullYear()) ? ' (Current)' : ' History'}</option>)}
               </select>
             </label>
-            {viewerEmail === 'myu@royaltrailersales.com' ? (
+            {viewerEmail ? (
               <button
                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-800 hover:bg-violet-100 disabled:opacity-50"
                 disabled={isSavingYearVisibility}
