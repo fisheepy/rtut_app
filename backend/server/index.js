@@ -1431,6 +1431,7 @@ app.use('/api/executive-auth', createTrainingAuthRouter({
   collectionName: 'executive_login_codes',
   toolName: 'RTUT C-Suite Executive Intelligence Platform',
   sessionType: 'executive-intelligence',
+  sessionMaxAgeMs: 3 * 24 * 60 * 60 * 1000,
 }));
 app.use('/api/executive', createExecutiveRouter({
   uri,

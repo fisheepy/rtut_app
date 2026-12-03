@@ -21,7 +21,7 @@ function signPayload(payload) {
   return crypto.createHmac('sha256', getSessionSecret()).update(payload).digest('base64url');
 }
 
-function createSessionToken(admin) {
+function createSessionToken(admin, maxAgeMs = SESSION_MAX_AGE_MS) {
   const now = Date.now();
   const payload = base64UrlEncode(JSON.stringify({
     firstName: admin['First Name'] || admin.firstName,
@@ -29,7 +29,7 @@ function createSessionToken(admin) {
     email: admin.Email || admin.email || admin['Google Email'] || null,
     type: admin.Type || admin.type || 'admin',
     iat: now,
-    exp: now + SESSION_MAX_AGE_MS,
+    exp: now + maxAgeMs,
   }));
   return `${payload}.${signPayload(payload)}`;
 }
@@ -67,8 +67,8 @@ function cookieOptions(maxAgeMs = SESSION_MAX_AGE_MS) {
   ].filter(Boolean).join('; ');
 }
 
-function setSessionCookie(res, admin) {
-  res.setHeader('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(createSessionToken(admin))}; ${cookieOptions()}`);
+function setSessionCookie(res, admin, maxAgeMs = SESSION_MAX_AGE_MS) {
+  res.setHeader('Set-Cookie', `${COOKIE_NAME}=${encodeURIComponent(createSessionToken(admin, maxAgeMs))}; ${cookieOptions(maxAgeMs)}`);
 }
 
 function clearSessionCookie(res) {

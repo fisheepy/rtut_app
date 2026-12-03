@@ -24,6 +24,7 @@ function createTrainingAuthRouter({
   collectionName = 'training_login_codes',
   toolName = 'RTUT Training Tools',
   sessionType = 'training',
+  sessionMaxAgeMs,
 }) {
   const router = express.Router();
   const createClient = () => new MongoClient(uri, {
@@ -121,7 +122,7 @@ function createTrainingAuthRouter({
         lastName: '',
         email,
         type: sessionType,
-      });
+      }, sessionMaxAgeMs);
       return res.json({ authenticated: true, email });
     } catch (error) {
       console.error(`Unable to verify ${toolName} login code:`, error);
