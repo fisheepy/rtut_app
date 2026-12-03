@@ -765,9 +765,16 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         const leaves = await db.collection('employee_hr_leave').find({ active: true }).toArray();
         response = { answer: `There are ${leaves.length} open FMLA / ADA / Medical Leave cases.`, details: [], sources: ['HR Platform medical leave cases'], dataAsOf: new Date() };
       } else if (/injury|osha/.test(q) && !contextualEmployeeMatches.length) {
-        const injuries = await db.collection('work_injury_cases').find({ closedAt: { $in: [null, ''] } }).toArray();
-        const osha = injuries.filter(record => /^yes$/i.test(clean(record.oshaRecordable))).length;
-        response = { answer: `There are ${injuries.length} open injury cases, including ${osha} marked OSHA recordable.`, details: [], sources: ['Work-Related Injury platform'], dataAsOf: new Date() };
+        if (easternDateKey() < '2027-01-01') {
+          response = { answer: 'The Work-Related Injury platform officially begins January 1, 2027. Any records dated before 2027 are testing data and are excluded from official reporting.', details: [], sources: ['Work-Related Injury platform launch policy'], dataAsOf: new Date() };
+        } else {
+          const injuries = await db.collection('work_injury_cases').find({ closedAt: { $in: [null, ''] } }).toArray();
+          const productionInjuries = injuries.filter(record => dateOnly(record.injuryDateTime || record.injuryDate || record.createdAt) >= '2027-01-01');
+          const osha = productionInjuries.filter(record => /^yes$/i.test(clean(record.oshaRecordable))).length;
+          response = { answer: `There are ${productionInjuries.length} official open injury cases, including ${osha} marked OSHA recordable.`, details: [], sources: ['Work-Related Injury platform'], dataAsOf: new Date() };
+        }
+      } else if (/training/.test(q) && !contextualEmployeeMatches.length && easternDateKey() < '2027-01-01') {
+        response = { answer: 'The Training platform officially begins January 1, 2027. Any records dated before 2027 are testing data and are excluded from official reporting.', details: [], sources: ['Training platform launch policy'], dataAsOf: new Date() };
       } else {
         const matches = contextualEmployeeMatches;
         if (!matches.length) {

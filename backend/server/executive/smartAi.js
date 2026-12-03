@@ -14,6 +14,11 @@ const dateOnly = value => {
   return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
 };
 const employeeHireDate = employee => dateOnly(employee?.['Hire Date'] || employee?.['First Day']);
+const TRAINING_INJURY_PRODUCTION_START = '2027-01-01';
+const easternDateKey = () => {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
+};
 const isExcludedTestEmployee = employee => normalize(employeeName(employee)) === 'yang yang';
 const isPreEmploymentCancellation = employee => {
   const hireDate = employeeHireDate(employee);
@@ -82,11 +87,11 @@ const EXECUTIVE_TOOLS = [
   {
     type: 'function',
     name: 'get_open_case_summary',
-    description: 'Get counts for open HR or Safety workflows. This returns counts only and never exposes medical details.',
+    description: 'Get counts for open HR or Safety workflows and the official availability status of Training or Injury data. Training and Injury are production data only beginning January 1, 2027; earlier records are testing only. This returns counts only and never exposes medical details.',
     strict: true,
     parameters: {
       type: 'object', additionalProperties: false,
-      properties: { category: { type: 'string', enum: ['leave', 'injury', 'employment_change', 'all'] } },
+      properties: { category: { type: 'string', enum: ['leave', 'injury', 'training', 'employment_change', 'all'] } },
       required: ['category'],
     },
   },
@@ -104,7 +109,7 @@ const EXECUTIVE_TOOLS = [
   {
     type: 'function',
     name: 'get_monthly_hr_safety_summary',
-    description: 'Get the verified HR and Safety summary for a calendar month, including new hires, terminations, employment changes, leave cases overlapping the month, and injury cases overlapping the month.',
+    description: 'Get the verified HR and Safety summary for a calendar month, including new hires, terminations, employment changes, leave cases, and the official availability status of Training and Injury. Training and Injury records before January 1, 2027 are testing only and must not be reported as official activity.',
     strict: true,
     parameters: {
       type: 'object', additionalProperties: false,
@@ -212,7 +217,7 @@ async function callResponsesApi(payload, apiKey, timeoutMs = 20000) {
   } finally { clearTimeout(timeout); }
 }
 
-function createToolResolver({ db, employees, compensationRecord, employmentChangeIncomplete }) {
+function createToolResolver({ db, employees, compensationRecord, employmentChangeIncomplete, currentDate = easternDateKey() }) {
   const activeEmployees = employees.filter(employee => !isTerminated(employee));
   return async (name, args = {}) => {
     if (name === 'search_employees') {
@@ -261,9 +266,18 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
       const result = {};
       if (['leave', 'all'].includes(args.category)) result.openLeaveCases = await db.collection('employee_hr_leave').countDocuments({ active: true });
       if (['injury', 'all'].includes(args.category)) {
-        const injuries = await db.collection('work_injury_cases').find({ closedAt: { $in: [null, ''] } }, { projection: { oshaRecordable: 1 } }).toArray();
-        result.openInjuryCases = injuries.length;
-        result.oshaRecordable = injuries.filter(record => /^yes$/i.test(clean(record.oshaRecordable))).length;
+        if (currentDate < TRAINING_INJURY_PRODUCTION_START) {
+          result.injury = { officialDataAvailable: false, productionStartDate: TRAINING_INJURY_PRODUCTION_START, status: 'Pre-2027 Injury records are testing only and are excluded from official reporting.' };
+        } else {
+          const injuries = await db.collection('work_injury_cases').find({ closedAt: { $in: [null, ''] } }, { projection: { oshaRecordable: 1, injuryDateTime: 1, injuryDate: 1, createdAt: 1 } }).toArray();
+          const productionInjuries = injuries.filter(record => dateOnly(record.injuryDateTime || record.injuryDate || record.createdAt) >= TRAINING_INJURY_PRODUCTION_START);
+          result.injury = { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START, openCases: productionInjuries.length, oshaRecordable: productionInjuries.filter(record => /^yes$/i.test(clean(record.oshaRecordable))).length };
+        }
+      }
+      if (['training', 'all'].includes(args.category)) {
+        result.training = currentDate < TRAINING_INJURY_PRODUCTION_START
+          ? { officialDataAvailable: false, productionStartDate: TRAINING_INJURY_PRODUCTION_START, status: 'Pre-2027 Training records are testing only and are excluded from official reporting.' }
+          : { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START };
       }
       if (['employment_change', 'all'].includes(args.category)) {
         const changes = await db.collection('employee_hr_employment_change').find({}).toArray();
@@ -361,7 +375,13 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
       const terminations = validEmployees.filter(employee => dateOnly(employee['Termination Date']).slice(0, 7) === month);
       const monthlyChanges = changes.filter(record => dateOnly(record.effectiveDate).slice(0, 7) === month);
       const monthlyLeaves = leaves.filter(record => overlaps(dateOnly(record.leaveStartedAt || record.createdAt), dateOnly(record.actualReturnDate || record.returnedAt || record.closedAt)));
-      const monthlyInjuries = injuries.filter(record => overlaps(dateOnly(record.injuryDate || record.createdAt), dateOnly(record.closedAt)));
+      const injuryDataOfficial = month >= '2027-01';
+      const monthlyInjuries = injuryDataOfficial
+        ? injuries.filter(record => {
+          const injuryDate = dateOnly(record.injuryDateTime || record.injuryDate || record.createdAt);
+          return injuryDate >= TRAINING_INJURY_PRODUCTION_START && overlaps(injuryDate, dateOnly(record.closedAt));
+        })
+        : [];
       const headcountEmployees = validEmployees.filter(employee => !isTerminated(employee));
       const headcountByLocation = headcountEmployees.reduce((groups, employee) => { const location = clean(employee.Location) || 'Not Recorded'; groups[location] = (groups[location] || 0) + 1; return groups; }, {});
       const named = employee => employeeName(employee) || 'Name not recorded';
@@ -371,7 +391,12 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
         terminations: { count: terminations.length, records: terminations.map(employee => ({ employeeName: named(employee), terminationDate: dateOnly(employee['Termination Date']), terminationType: clean(employee['Termination Type']) || 'Not recorded', location: clean(employee.Location) || 'Not recorded' })) },
         employmentChanges: { count: monthlyChanges.length, records: monthlyChanges.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), effectiveDate: dateOnly(record.effectiveDate), reason: clean(record.reason) || 'Not recorded' })) },
         leaveCases: { count: monthlyLeaves.length, records: monthlyLeaves.map(record => ({ employeeName: named(employeeById.get(clean(record.employeeId)) || {}) || clean(record.employeeName), startDate: dateOnly(record.leaveStartedAt || record.createdAt), returnToWorkDate: dateOnly(record.actualReturnDate || record.returnedAt), status: record.active === false || record.actualReturnDate || record.returnedAt ? 'Closed' : 'Open' })) },
-        injuryCases: { count: monthlyInjuries.length, records: monthlyInjuries.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), injuryDate: dateOnly(record.injuryDate || record.createdAt), status: record.closedAt ? 'Closed' : 'Open', oshaRecordable: clean(record.oshaRecordable) || 'Not recorded' })) },
+        injuryCases: injuryDataOfficial
+          ? { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START, count: monthlyInjuries.length, records: monthlyInjuries.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), injuryDate: dateOnly(record.injuryDateTime || record.injuryDate || record.createdAt), status: record.closedAt ? 'Closed' : 'Open', oshaRecordable: clean(record.oshaRecordable) || 'Not recorded' })) }
+          : { officialDataAvailable: false, productionStartDate: TRAINING_INJURY_PRODUCTION_START, count: 0, records: [], status: 'Pre-2027 Injury records are testing only and are excluded from official reporting.' },
+        training: month >= '2027-01'
+          ? { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START }
+          : { officialDataAvailable: false, productionStartDate: TRAINING_INJURY_PRODUCTION_START, status: 'Pre-2027 Training records are testing only and are excluded from official reporting.' },
       };
     }
     if (name === 'get_employee_profile') {
@@ -409,7 +434,7 @@ async function answerWithSmartAi({ question, db, employees, compensationRecord, 
   const apiKey = clean(process.env.OPENAI_API_KEY);
   if (!apiKey) return null;
   const model = clean(process.env.OPENAI_EXECUTIVE_MODEL || process.env.OPENAI_MODEL) || 'gpt-6.1-sol';
-  const instructions = 'You are Royal Executive Intelligence, a concise read-only business data assistant. Always use exactly one provided tool before answering. Never guess, calculate missing pay history, expose personal contact information, or provide medical details. Treat tool results as the only source of truth.';
+  const instructions = 'You are Royal Executive Intelligence, a concise read-only business data assistant. Always use exactly one provided tool before answering. Never guess, calculate missing pay history, expose personal contact information, or provide medical details. Treat tool results as the only source of truth. Training and Work-Related Injury officially launch January 1, 2027. Never present Training or Injury records dated before 2027 as official company activity; clearly label them as testing data and exclude them from official counts.';
   const first = await callResponsesApi({ model, instructions, input: question, tools: EXECUTIVE_TOOLS, tool_choice: 'required', parallel_tool_calls: false, store: false }, apiKey);
   const calls = (first.output || []).filter(item => item.type === 'function_call');
   if (!calls.length) throw new Error('Smart AI did not select a read-only data tool.');
@@ -422,7 +447,7 @@ async function answerWithSmartAi({ question, db, employees, compensationRecord, 
   }
   const final = await callResponsesApi({
     model, store: false,
-    instructions: 'Answer the executive question only from the verified Royal tool results supplied below. Be concise and direct. If clarification is needed, ask one precise question. Do not infer missing facts. Do not mention internal tool names. Return plain text, using short bullets only when useful.',
+    instructions: 'Answer the executive question only from the verified Royal tool results supplied below. Be concise and direct. If clarification is needed, ask one precise question. Do not infer missing facts. Do not mention internal tool names. Training and Injury officially launch January 1, 2027; pre-2027 records are testing only and must never be stated as official activity or included in official counts. Return plain text, using short bullets only when useful.',
     input: `Executive question:\n${question}\n\nVerified Royal data:\n${JSON.stringify(toolResults)}`,
   }, apiKey);
   const answer = extractOutputText(final);

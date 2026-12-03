@@ -134,3 +134,37 @@ test('excludes the administrator-confirmed Robert Brooks pre-employment cancella
     'Position Status': 'Terminated',
   }), true);
 });
+
+test('treats pre-2027 Training and Injury data as testing in the read-only assistant', async () => {
+  const resolve = createToolResolver({
+    db: { collection: () => { throw new Error('Pre-launch Injury and Training records must not be queried.'); } },
+    employees: [],
+    compensationRecord: () => null,
+    employmentChangeIncomplete: () => false,
+    currentDate: '2026-12-03',
+  });
+  const injury = await resolve('get_open_case_summary', { category: 'injury' });
+  const training = await resolve('get_open_case_summary', { category: 'training' });
+  assert.equal(injury.injury.officialDataAvailable, false);
+  assert.match(injury.injury.status, /testing only/i);
+  assert.equal(training.training.officialDataAvailable, false);
+  assert.match(training.training.status, /testing only/i);
+});
+
+test('excludes pre-2027 Injury test cases after the production launch', async () => {
+  const records = [
+    { injuryDateTime: '2026-12-15', closedAt: null, oshaRecordable: 'Yes' },
+    { injuryDateTime: '2027-01-05', closedAt: null, oshaRecordable: 'No' },
+  ];
+  const resolve = createToolResolver({
+    db: { collection: () => ({ find: () => ({ toArray: async () => records }) }) },
+    employees: [],
+    compensationRecord: () => null,
+    employmentChangeIncomplete: () => false,
+    currentDate: '2027-01-10',
+  });
+  const result = await resolve('get_open_case_summary', { category: 'injury' });
+  assert.equal(result.injury.officialDataAvailable, true);
+  assert.equal(result.injury.openCases, 1);
+  assert.equal(result.injury.oshaRecordable, 0);
+});
