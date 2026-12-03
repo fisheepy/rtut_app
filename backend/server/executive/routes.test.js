@@ -107,6 +107,33 @@ test('returns a complete historical monthly new-hire count', async () => {
   assert.deepEqual(result.newHires.employees.map(employee => employee.name), ['October Hire', 'Later Terminated']);
 });
 
+test('does not answer monthly workforce history before the October 2026 platform launch', async () => {
+  const resolve = createToolResolver({
+    db: { collection: () => { throw new Error('Pre-launch history must not be queried.'); } },
+    employees: [{ 'First Name': 'Legacy', 'Last Name': 'Record', 'Hire Date': '2026-09-15' }],
+    compensationRecord: () => null,
+    employmentChangeIncomplete: () => false,
+  });
+  const result = await resolve('get_monthly_workforce_activity', { month: '2026-09', category: 'all' });
+  assert.equal(result.officialDataAvailable, false);
+  assert.equal(result.platformHistoryStartDate, '2026-10-01');
+  assert.match(result.status, /unavailable/i);
+  assert.equal(result.newHires, undefined);
+});
+
+test('does not create a monthly HR and Safety summary before October 2026', async () => {
+  const resolve = createToolResolver({
+    db: { collection: () => { throw new Error('Pre-launch summary data must not be queried.'); } },
+    employees: [],
+    compensationRecord: () => null,
+    employmentChangeIncomplete: () => false,
+  });
+  const result = await resolve('get_monthly_hr_safety_summary', { month: '2026-09' });
+  assert.equal(result.officialDataAvailable, false);
+  assert.equal(result.platformHistoryStartDate, '2026-10-01');
+  assert.match(result.status, /unavailable/i);
+});
+
 test('excludes a candidate terminated before a planned First Day from workforce activity', async () => {
   const cancelled = {
     _id: 5,

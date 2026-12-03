@@ -14,6 +14,7 @@ const dateOnly = value => {
   return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
 };
 const employeeHireDate = employee => dateOnly(employee?.['Hire Date'] || employee?.['First Day']);
+const EXECUTIVE_PLATFORM_HISTORY_START = '2026-10-01';
 const TRAINING_INJURY_PRODUCTION_START = '2027-01-01';
 const easternDateKey = () => {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
@@ -73,7 +74,7 @@ const EXECUTIVE_TOOLS = [
   {
     type: 'function',
     name: 'get_monthly_workforce_activity',
-    description: 'Get verified historical workforce activity for a specific calendar month using Hire Date, Termination Date, and Employment Change Effective Date. Use this for monthly new-hire, termination, or employment-change questions.',
+    description: 'Get verified historical workforce activity for a specific calendar month using Hire Date, Termination Date, and Employment Change Effective Date. Official platform history begins October 1, 2026; earlier monthly activity is unavailable and must not be inferred.',
     strict: true,
     parameters: {
       type: 'object', additionalProperties: false,
@@ -109,7 +110,7 @@ const EXECUTIVE_TOOLS = [
   {
     type: 'function',
     name: 'get_monthly_hr_safety_summary',
-    description: 'Get the verified HR and Safety summary for a calendar month, including new hires, terminations, employment changes, leave cases, and the official availability status of Training and Injury. Training and Injury records before January 1, 2027 are testing only and must not be reported as official activity.',
+    description: 'Get the verified HR and Safety summary for a calendar month. Official platform history begins October 1, 2026; earlier summaries are unavailable. Training and Injury records before January 1, 2027 are testing only and must not be reported as official activity.',
     strict: true,
     parameters: {
       type: 'object', additionalProperties: false,
@@ -241,8 +242,16 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
     }
     if (name === 'get_monthly_workforce_activity') {
       const month = clean(args.month);
+      if (month < '2026-10') {
+        return {
+          month,
+          officialDataAvailable: false,
+          platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START,
+          status: 'The platform began official use in October 2026. Verified workforce workflow history before October 2026 is unavailable.',
+        };
+      }
       const validEmployees = employees.filter(employee => !isExcludedTestEmployee(employee) && !isPreEmploymentCancellation(employee));
-      const result = { month };
+      const result = { month, officialDataAvailable: true, platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START };
       if (['new_hires', 'all'].includes(args.category)) {
         const newHires = validEmployees.filter(employee => employeeHireDate(employee).slice(0, 7) === month);
         result.newHires = { count: newHires.length, employees: newHires.map(employee => ({ ...safeEmployee(employee), hireDate: employeeHireDate(employee) })).sort((a, b) => a.hireDate.localeCompare(b.hireDate) || a.name.localeCompare(b.name)) };
@@ -312,9 +321,10 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
       const matched = employeeMatchResult(employees, args.employeeName);
       if (matched.error) return matched.error;
       const employee = matched.employee;
-      const records = await db.collection('employee_hr_employment_change').find({ employeeId: String(employee._id) }).sort({ effectiveDate: -1, createdAt: -1 }).toArray();
+      const records = (await db.collection('employee_hr_employment_change').find({ employeeId: String(employee._id) }).sort({ effectiveDate: -1, createdAt: -1 }).toArray())
+        .filter(record => dateOnly(record.effectiveDate || record.createdAt) >= EXECUTIVE_PLATFORM_HISTORY_START);
       return {
-        employee: safeEmployee(employee), count: records.length,
+        employee: safeEmployee(employee), count: records.length, platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START,
         history: records.map(record => ({
           effectiveDate: dateOnly(record.effectiveDate), reason: clean(record.reason) || 'Not recorded', status: employmentChangeIncomplete(record) ? 'In Progress' : 'Completed',
           changes: (record.changes || []).map(change => ({ field: clean(change.field), from: clean(change.from) || 'Not recorded', to: clean(change.to) || 'Not recorded' })),
@@ -360,6 +370,14 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
     }
     if (name === 'get_monthly_hr_safety_summary') {
       const month = clean(args.month);
+      if (month < '2026-10') {
+        return {
+          month,
+          officialDataAvailable: false,
+          platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START,
+          status: 'The platform began official use in October 2026. A verified monthly HR and Safety summary before October 2026 is unavailable.',
+        };
+      }
       const monthStart = `${month}-01`;
       const [year, monthNumber] = month.split('-').map(Number);
       const monthEnd = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
@@ -386,7 +404,7 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
       const headcountByLocation = headcountEmployees.reduce((groups, employee) => { const location = clean(employee.Location) || 'Not Recorded'; groups[location] = (groups[location] || 0) + 1; return groups; }, {});
       const named = employee => employeeName(employee) || 'Name not recorded';
       return {
-        month, currentHeadcount: headcountEmployees.length, headcountByLocation,
+        month, officialDataAvailable: true, platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START, currentHeadcount: headcountEmployees.length, headcountByLocation,
         newHires: { count: newHires.length, records: newHires.map(employee => ({ employeeName: named(employee), hireDate: employeeHireDate(employee), location: clean(employee.Location) || 'Not recorded', department: clean(employee['Home Department'] || employee.Department) || 'Not recorded' })) },
         terminations: { count: terminations.length, records: terminations.map(employee => ({ employeeName: named(employee), terminationDate: dateOnly(employee['Termination Date']), terminationType: clean(employee['Termination Type']) || 'Not recorded', location: clean(employee.Location) || 'Not recorded' })) },
         employmentChanges: { count: monthlyChanges.length, records: monthlyChanges.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), effectiveDate: dateOnly(record.effectiveDate), reason: clean(record.reason) || 'Not recorded' })) },
@@ -409,7 +427,8 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
         db.collection('employee_hr_employment_change').find({ employeeId }).sort({ effectiveDate: -1, createdAt: -1 }).toArray(),
       ]);
       const comp = compensationRecord(employeeName(employee));
-      const payrollChange = changes.find(record => record.requestedTracking?.payroll === true || (record.changes || []).some(change => /pay|salary|rate/i.test(clean(change.field))));
+      const payrollChange = changes.find(record => dateOnly(record.effectiveDate || record.createdAt) >= EXECUTIVE_PLATFORM_HISTORY_START
+        && (record.requestedTracking?.payroll === true || (record.changes || []).some(change => /pay|salary|rate/i.test(clean(change.field)))));
       return {
         matchCount: 1, employee: safeEmployee(employee),
         currentPay: {
@@ -417,6 +436,7 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
           rate: clean(onboarding?.payRate || employee['Pay Rate']) || (comp?.rate != null ? comp.rate : null),
           source: onboarding?.payRate ? 'HR Platform onboarding record' : employee['Pay Rate'] ? 'Company App restricted compensation record' : comp?.source || 'No structured current-pay source',
         },
+        platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START,
         latestPayrollChange: payrollChange ? {
           effectiveDate: clean(payrollChange.effectiveDate || payrollChange.tasks?.payroll?.actionDate) || 'Not recorded',
           reason: clean(payrollChange.reason) || 'Not recorded',
@@ -434,7 +454,7 @@ async function answerWithSmartAi({ question, db, employees, compensationRecord, 
   const apiKey = clean(process.env.OPENAI_API_KEY);
   if (!apiKey) return null;
   const model = clean(process.env.OPENAI_EXECUTIVE_MODEL || process.env.OPENAI_MODEL) || 'gpt-6.1-sol';
-  const instructions = 'You are Royal Executive Intelligence, a concise read-only business data assistant. Always use exactly one provided tool before answering. Never guess, calculate missing pay history, expose personal contact information, or provide medical details. Treat tool results as the only source of truth. Training and Work-Related Injury officially launch January 1, 2027. Never present Training or Injury records dated before 2027 as official company activity; clearly label them as testing data and exclude them from official counts.';
+  const instructions = 'You are Royal Executive Intelligence, a concise read-only business data assistant. Always use exactly one provided tool before answering. Never guess, calculate missing pay history, expose personal contact information, or provide medical details. Treat tool results as the only source of truth. The platform began official use October 1, 2026. Do not answer historical HR workflow or monthly activity questions for dates before October 2026; state that verified platform history is unavailable. Current-state roster, headcount, and current-pay questions remain available. Training and Work-Related Injury officially launch January 1, 2027. Never present Training or Injury records dated before 2027 as official company activity; clearly label them as testing data and exclude them from official counts.';
   const first = await callResponsesApi({ model, instructions, input: question, tools: EXECUTIVE_TOOLS, tool_choice: 'required', parallel_tool_calls: false, store: false }, apiKey);
   const calls = (first.output || []).filter(item => item.type === 'function_call');
   if (!calls.length) throw new Error('Smart AI did not select a read-only data tool.');
@@ -447,7 +467,7 @@ async function answerWithSmartAi({ question, db, employees, compensationRecord, 
   }
   const final = await callResponsesApi({
     model, store: false,
-    instructions: 'Answer the executive question only from the verified Royal tool results supplied below. Be concise and direct. If clarification is needed, ask one precise question. Do not infer missing facts. Do not mention internal tool names. Training and Injury officially launch January 1, 2027; pre-2027 records are testing only and must never be stated as official activity or included in official counts. Return plain text, using short bullets only when useful.',
+    instructions: 'Answer the executive question only from the verified Royal tool results supplied below. Be concise and direct. If clarification is needed, ask one precise question. Do not infer missing facts. Do not mention internal tool names. Verified platform history begins October 1, 2026; for earlier historical workflow or monthly activity questions, say the data is unavailable. Current-state roster, headcount, and current-pay questions remain available. Training and Injury officially launch January 1, 2027; pre-2027 records are testing only and must never be stated as official activity or included in official counts. Return plain text, using short bullets only when useful.',
     input: `Executive question:\n${question}\n\nVerified Royal data:\n${JSON.stringify(toolResults)}`,
   }, apiKey);
   const answer = extractOutputText(final);
