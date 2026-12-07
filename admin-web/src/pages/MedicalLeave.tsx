@@ -699,14 +699,22 @@ export default function MedicalLeave() {
                   </td>
                   <td className="px-4 py-3">
                     <button
-                      className={`rounded-lg px-3 py-2 text-xs font-bold ${employee.insuranceStatus === "cobra" ? "bg-blue-100 text-blue-800" : "bg-emerald-100 text-emerald-800"}`}
+                      className={`rounded-lg px-3 py-2 text-xs font-bold ${
+                        employee.insuranceStatus === "cobra"
+                          ? "bg-blue-100 text-blue-800"
+                          : employee.insuranceStatus === "not_eligible"
+                            ? "bg-slate-100 text-slate-700"
+                            : "bg-emerald-100 text-emerald-800"
+                      }`}
                       onClick={() => openDetails(employee)}
                     >
                       {employee.insuranceStatus === "cobra"
                         ? "Ended/COBRA"
                         : employee.insuranceStatus === "ongoing"
                           ? "Ongoing"
-                          : "Set Status"}
+                          : employee.insuranceStatus === "not_eligible"
+                            ? "Not Eligible"
+                            : "Set Status"}
                     </button>
                   </td>
                   <ClickCell
@@ -940,7 +948,7 @@ function DetailsModal({
               setValue((current) => ({
                 ...current,
                 insuranceStatus: event.target.value,
-                ...(event.target.value === "ongoing"
+                ...(event.target.value !== "cobra"
                   ? { insuranceEndDate: "" }
                   : {}),
               }))
@@ -949,6 +957,7 @@ function DetailsModal({
             <option value="">Select insurance status...</option>
             <option value="ongoing">Ongoing</option>
             <option value="cobra">Ended/COBRA</option>
+            <option value="not_eligible">Not Eligible</option>
           </select>
         </Field>
         {value.insuranceStatus === "cobra" ? (
