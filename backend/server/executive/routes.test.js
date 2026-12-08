@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { compensationRecord, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPreEmploymentCancellation, locationEmployeeDetails } = require('./routes');
+const { compensationRecord, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap } = require('./routes');
 const { EXECUTIVE_TOOLS, createToolResolver, extractOutputText } = require('./smartAi');
 
 test('matches an employee full name without partial last-name collisions', () => {
@@ -48,6 +48,23 @@ test('finds known compensation snapshot data', () => {
 test('identifies unfinished employment-change tasks', () => {
   assert.equal(employmentChangeIncomplete({ tasks: { file: { required: true } } }), true);
   assert.equal(employmentChangeIncomplete({ tasks: { file: { required: true, finalReviewedAt: new Date() } } }), false);
+});
+
+test('requires review for a new Parts / Service job title', () => {
+  assert.equal(defaultPartsServiceClassification('Trailer Mechanic / Technician'), 'included');
+  assert.equal(defaultPartsServiceClassification('Equipment Sales'), 'excluded');
+  assert.equal(defaultPartsServiceClassification('New Facility Coordinator'), 'review');
+  assert.equal(isPartsServiceFacilityEmployee({ Location: 'Dearborn', 'Job Title': 'New Facility Coordinator' }), false);
+});
+
+test('uses the saved annual Parts / Service classification', () => {
+  const classifications = partsServiceClassificationMap([
+    { jobTitle: 'New Facility Coordinator', status: 'included' },
+    { jobTitle: 'Trailer Mechanic / Technician', status: 'excluded' },
+  ]);
+  assert.equal(isPartsServiceFacilityEmployee({ Location: 'Dearborn', 'Job Title': 'New Facility Coordinator' }, classifications), true);
+  assert.equal(isPartsServiceFacilityEmployee({ Location: 'Dearborn', 'Job Title': 'Trailer Mechanic / Technician' }, classifications), false);
+  assert.equal(isPartsServiceFacilityEmployee({ Location: 'Corporate', 'Job Title': 'New Facility Coordinator' }, classifications), false);
 });
 
 test('recognizes a location in a natural-language employee question', () => {

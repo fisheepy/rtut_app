@@ -123,12 +123,30 @@ const PARTS_SERVICE_Q3_2026_EVENTS = [
   ['Vincent Lisowski', 'Voluntary', 'Warren', 'Apprentice Service Technician'],
 ].map(([name, type, location, jobTitle]) => ({ name, type, location, jobTitle, terminationDate: '', period: 'Q3 2026 baseline' }));
 const PARTS_SERVICE_FACILITIES = new Set(['Cleveland', 'Dearborn', 'Gaylord', 'Grand Rapids', 'Hudsonville', 'Warren', 'Wixom']);
-const isPartsServiceFacilityEmployee = employee => {
+const PARTS_SERVICE_INCLUDED_TITLES = new Set([
+  'apprentice service technician', 'building maintenance', 'commercial cleaner', 'inside parts sales', 'parts manager',
+  'project specialist', 'service driver', 'service manager', 'service shop supervisor', 'service writer',
+  'specialty equipment service manager', 'sr service advisor', 'sr upfit specialist', 'trailer mechanic technician',
+  'truck upfit specialist', 'van upfitter', 'warehouse associate', 'warehouse associate parts driver',
+  'warehouse lead', 'warehouse manager', 'yard associate',
+]);
+const PARTS_SERVICE_EXCLUDED_TITLES = new Set([
+  'outside parts sales', 'outside parts sales manager', 'equipment sales', 'equipment design consultant',
+  'trailer sales', 'trailer sales manager', 'trailer equipment sales', 'vp of trailers', 'general manager',
+]);
+const defaultPartsServiceClassification = title => {
+  const key = normalize(title);
+  if (!key) return 'review';
+  if (key.includes('general manager') || PARTS_SERVICE_EXCLUDED_TITLES.has(key)) return 'excluded';
+  if (PARTS_SERVICE_INCLUDED_TITLES.has(key)) return 'included';
+  return 'review';
+};
+const partsServiceClassificationMap = records => new Map((records || []).map(record => [normalize(record.jobTitle), clean(record.status).toLowerCase()]));
+const partsServiceClassification = (title, classifications = new Map()) => classifications.get(normalize(title)) || defaultPartsServiceClassification(title);
+const isPartsServiceFacilityEmployee = (employee, classifications = new Map()) => {
   const location = canonicalTurnoverLocation(employee.Location || employee.location);
   if (!PARTS_SERVICE_FACILITIES.has(location)) return false;
-  const jobTitle = normalize(employee['Job Title'] || employee.jobTitle);
-  if (jobTitle.includes('general manager')) return false;
-  return !['outside parts sales', 'outside parts sales manager', 'equipment sales', 'equipment design consultant', 'trailer sales', 'trailer sales manager', 'trailer & equipment sales', 'vp of trailers'].includes(jobTitle);
+  return partsServiceClassification(employee['Job Title'] || employee.jobTitle, classifications) === 'included';
 };
 const turnoverBaseEmployee = employee => ({
   name: clean(employee.name) || employeeName(employee) || 'Name Not Recorded',
@@ -265,6 +283,88 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     }
   });
 
+  router.get('/turnover/parts-service-job-titles', async (req, res) => {
+    const year = Number(req.query.year || 2026);
+    if (!Number.isInteger(year) || year < 2026 || year > 2100) return res.status(400).json({ error: 'Select a valid turnover year.' });
+    const client = createClient();
+    try {
+      await client.connect();
+      const db = client.db(databaseName);
+      const [employees, saved] = await Promise.all([
+        db.collection('employees').find({}).toArray(),
+        db.collection('executive_parts_service_job_titles').find({ year }).toArray(),
+      ]);
+      const savedByTitle = partsServiceClassificationMap(saved);
+      const titleRows = new Map();
+      const add = (employee, source) => {
+        const location = canonicalTurnoverLocation(employee.Location || employee.location);
+        if (!PARTS_SERVICE_FACILITIES.has(location)) return;
+        const jobTitle = clean(employee['Job Title'] || employee.jobTitle);
+        const key = normalize(jobTitle);
+        if (!key) return;
+        const row = titleRows.get(key) || { jobTitle, currentEmployees: new Set(), yearEmployees: new Set(), locations: new Set(), departments: new Set() };
+        const name = clean(employee.name) || employeeName(employee) || `${source}-${row.yearEmployees.size + 1}`;
+        if (source === 'current') row.currentEmployees.add(name);
+        row.yearEmployees.add(name);
+        row.locations.add(location);
+        const department = clean(employee.department || employee['Home Department'] || employee.Department);
+        if (department) row.departments.add(department);
+        titleRows.set(key, row);
+      };
+      employees.filter(employee => !isExcludedTestEmployee(employee) && !isTerminated(employee)).forEach(employee => add(employee, 'current'));
+      if (year === 2026) TURNOVER_Q3_2026_EMPLOYEE_BASE.forEach(employee => add(employee, 'history'));
+      const rows = [...titleRows.entries()].map(([key, row]) => {
+        const savedRecord = saved.find(record => normalize(record.jobTitle) === key);
+        return {
+          jobTitle: row.jobTitle,
+          status: partsServiceClassification(row.jobTitle, savedByTitle),
+          currentEmployeeCount: row.currentEmployees.size,
+          yearEmployeeCount: row.yearEmployees.size,
+          locations: [...row.locations].sort((a, b) => a.localeCompare(b)),
+          departments: [...row.departments].sort((a, b) => a.localeCompare(b)),
+          source: savedRecord ? 'Administrator decision' : 'System default',
+          updatedAt: savedRecord?.updatedAt || null,
+          updatedBy: clean(savedRecord?.updatedBy) || null,
+        };
+      }).sort((a, b) => (a.status === b.status ? a.jobTitle.localeCompare(b.jobTitle) : a.status === 'review' ? -1 : b.status === 'review' ? 1 : a.status.localeCompare(b.status)));
+      return res.json({
+        year,
+        locked: year < Number(easternDateKey().slice(0, 4)),
+        canEdit: clean(req.adminSession?.email).toLowerCase() === 'myu@royaltrailersales.com' && year >= Number(easternDateKey().slice(0, 4)),
+        counts: rows.reduce((result, row) => { result[row.status] = (result[row.status] || 0) + 1; return result; }, { included: 0, excluded: 0, review: 0 }),
+        rows,
+      });
+    } catch (error) {
+      console.error('Unable to load Parts / Service Job Title Manager:', error);
+      return res.status(500).json({ error: 'Parts / Service Job Title Manager could not be loaded.' });
+    } finally { await client.close(); }
+  });
+
+  router.put('/turnover/parts-service-job-titles', async (req, res) => {
+    if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') return res.status(403).json({ error: 'Only Myra Yu can change Parts / Service job-title classifications.' });
+    const year = Number(req.body?.year || 2026);
+    const jobTitle = clean(req.body?.jobTitle);
+    const status = clean(req.body?.status).toLowerCase();
+    const currentYear = Number(easternDateKey().slice(0, 4));
+    if (!Number.isInteger(year) || year < 2026 || year > 2100) return res.status(400).json({ error: 'Select a valid turnover year.' });
+    if (year < currentYear) return res.status(409).json({ error: `${year} job-title classifications are locked because the reporting year is closed.` });
+    if (!jobTitle || !['included', 'excluded', 'review'].includes(status)) return res.status(400).json({ error: 'Select Included, Excluded, or Review Needed for a valid job title.' });
+    const client = createClient();
+    try {
+      await client.connect();
+      const updatedAt = new Date();
+      await client.db(databaseName).collection('executive_parts_service_job_titles').updateOne(
+        { year, normalizedJobTitle: normalize(jobTitle) },
+        { $set: { year, jobTitle, normalizedJobTitle: normalize(jobTitle), status, updatedAt, updatedBy: clean(req.adminSession?.email).toLowerCase() } },
+        { upsert: true },
+      );
+      return res.json({ year, jobTitle, status, updatedAt });
+    } catch (error) {
+      console.error('Unable to update Parts / Service job-title classification:', error);
+      return res.status(500).json({ error: 'The job-title classification could not be updated.' });
+    } finally { await client.close(); }
+  });
+
   router.get('/overview', async (req, res) => {
     const client = createClient();
     try {
@@ -273,7 +373,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const novemberBackfill = await ensureNovemberSalaryEmploymentChanges(db);
       if (novemberBackfill.inserted || novemberBackfill.updated || novemberBackfill.employeesNotFound.length) console.info('November 1 salary Employment Change reconciliation:', novemberBackfill);
       const trainingDataLive = easternDateKey() >= '2027-01-01';
-      const [employees, leaves, injuries, changes, newHireRecords, terminationRecords, trainingTopics, trainingRecords, dashboardSettings] = await Promise.all([
+      const [employees, leaves, injuries, changes, newHireRecords, terminationRecords, trainingTopics, trainingRecords, dashboardSettings, partsServiceClassifications] = await Promise.all([
         db.collection('employees').find({}).toArray(),
         db.collection('employee_hr_leave').find({}).toArray(),
         db.collection('work_injury_cases').find({}).toArray(),
@@ -283,7 +383,9 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         trainingDataLive ? db.collection('monthly_training_topics').find({}).sort({ order: 1, targetDate: 1, name: 1 }).toArray() : Promise.resolve([]),
         trainingDataLive ? db.collection('employee_training').find({}).toArray() : Promise.resolve([]),
         db.collection('executive_dashboard_settings').findOne({ _id: 'previous-month-workforce-visibility' }),
+        db.collection('executive_parts_service_job_titles').find({ year: 2026 }).toArray(),
       ]);
+      const partsServiceClassificationsByTitle = partsServiceClassificationMap(partsServiceClassifications);
       const confirmedPreEmploymentRecords = employees.filter(employee => CONFIRMED_PRE_EMPLOYMENT_CANCELLATIONS.has(normalize(employeeName(employee))));
       if (confirmedPreEmploymentRecords.length) {
         confirmedPreEmploymentRecords.forEach(employee => { employee['Pre-Employment Cancellation'] = true; });
@@ -364,16 +466,30 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         return !isExcludedTestEmployee(employee) && canonicalTurnoverLocation(employee.Location) !== 'Not Recorded' && !dateOnly(employee['Termination Date']) && ['active', 'leave'].includes(status);
       });
       const q3TurnoverBase = TURNOVER_Q3_2026.map(row => ({ ...row }));
-      const partsServiceQ3Base = PARTS_SERVICE_Q3_2026.map(row => ({ ...row }));
+      const partsServiceQ3ByLocation = new Map([...PARTS_SERVICE_FACILITIES].map(location => [location, { location, denominator: 0, voluntary: 0, involuntary: 0 }]));
+      const partsServiceQ3Employees = TURNOVER_Q3_2026_EMPLOYEE_BASE.filter(employee => isPartsServiceFacilityEmployee(employee, partsServiceClassificationsByTitle));
+      partsServiceQ3Employees.forEach(employee => {
+        const location = canonicalTurnoverLocation(employee.location || employee.Location);
+        const row = partsServiceQ3ByLocation.get(location) || { location, denominator: 0, voluntary: 0, involuntary: 0 };
+        row.denominator += 1;
+        partsServiceQ3ByLocation.set(location, row);
+      });
+      const partsServiceQ3Events = TURNOVER_Q3_2026_EVENTS.filter(event => isPartsServiceFacilityEmployee(event, partsServiceClassificationsByTitle));
+      partsServiceQ3Events.forEach(event => {
+        const row = partsServiceQ3ByLocation.get(event.location) || { location: event.location, denominator: 0, voluntary: 0, involuntary: 0 };
+        row[event.type.toLowerCase()] += 1;
+        partsServiceQ3ByLocation.set(event.location, row);
+      });
+      const partsServiceQ3Base = [...partsServiceQ3ByLocation.values()].sort((a, b) => a.location.localeCompare(b.location));
       const ytdTurnoverByLocation = new Map(TURNOVER_Q3_2026.map(row => [row.location, { ...row, denominator: row.voluntary + row.involuntary }]));
-      const partsServiceYtdByLocation = new Map(PARTS_SERVICE_Q3_2026.map(row => [row.location, { ...row, denominator: row.voluntary + row.involuntary }]));
+      const partsServiceYtdByLocation = new Map(partsServiceQ3Base.map(row => [row.location, { ...row, denominator: row.voluntary + row.involuntary }]));
       for (const employee of currentTurnoverEmployees) {
         const location = canonicalTurnoverLocation(employee.Location);
         if (location === 'Not Recorded') continue;
         const row = ytdTurnoverByLocation.get(location) || { location, denominator: 0, voluntary: 0, involuntary: 0 };
         row.denominator += 1;
         ytdTurnoverByLocation.set(location, row);
-        if (isPartsServiceFacilityEmployee(employee)) {
+        if (isPartsServiceFacilityEmployee(employee, partsServiceClassificationsByTitle)) {
           const partsRow = partsServiceYtdByLocation.get(location) || { location, denominator: 0, voluntary: 0, involuntary: 0 };
           partsRow.denominator += 1;
           partsServiceYtdByLocation.set(location, partsRow);
@@ -381,7 +497,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       }
       const unclassifiedTurnovers = [];
       const ytdTurnoverEvents = TURNOVER_Q3_2026_EVENTS.map(event => ({ ...event }));
-      const partsServiceYtdEvents = PARTS_SERVICE_Q3_2026_EVENTS.map(event => ({ ...event }));
+      const partsServiceYtdEvents = partsServiceQ3Events.map(event => ({ ...event }));
       const q3TerminatedBaseEmployees = TURNOVER_Q3_2026_EMPLOYEE_BASE.filter(employee => employee.status === 'Terminated');
       const ytdBaseEmployees = [
         ...currentTurnoverEmployees.map(turnoverBaseEmployee),
@@ -434,7 +550,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         const event = { name: employeeName(employee) || 'Name Not Recorded', type: terminationType, location, jobTitle: clean(employee['Job Title']) || 'Not Recorded', terminationDate, period: 'After Q3 2026' };
         ytdTurnoverEvents.push(event);
         ytdBaseEmployees.push(turnoverBaseEmployee({ ...employee, status: 'Terminated' }));
-        if (isPartsServiceFacilityEmployee(employee)) {
+        if (isPartsServiceFacilityEmployee(employee, partsServiceClassificationsByTitle)) {
           const partsRow = partsServiceYtdByLocation.get(location) || { location, denominator: 0, voluntary: 0, involuntary: 0 };
           partsRow.denominator += 1;
           partsRow[terminationType.toLowerCase()] += 1;
@@ -624,8 +740,8 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           q4: { status: easternDateKey() >= '2027-01-01' ? 'Final' : easternDateKey() >= '2026-12-31' ? 'Ready for Review' : 'Pending Quarter End', label: 'Q4 2026' },
           ytd: { status: easternDateKey() >= '2027-01-01' ? 'Final Annual' : 'Current', label: easternDateKey() >= '2027-01-01' ? '2026 Final Annual' : '2026 Year to Date', asOf: turnoverAsOf, summary: turnoverSummary(ytdTurnoverRows), locations: ytdTurnoverRows, events: ytdTurnoverEvents, baseEmployees: ytdBaseEmployees },
           partsService: {
-            q3: { status: 'Final', label: 'Q3 2026', asOf: '2026-09-30', summary: turnoverSummary(partsServiceQ3Rows), locations: partsServiceQ3Rows, events: PARTS_SERVICE_Q3_2026_EVENTS, baseEmployees: TURNOVER_Q3_2026_EMPLOYEE_BASE.filter(isPartsServiceFacilityEmployee) },
-            ytd: { status: easternDateKey() >= '2027-01-01' ? 'Final Annual' : 'Current', label: easternDateKey() >= '2027-01-01' ? '2026 Final Annual' : '2026 Year to Date', asOf: turnoverAsOf, summary: turnoverSummary(partsServiceYtdRows), locations: partsServiceYtdRows, events: partsServiceYtdEvents, baseEmployees: ytdBaseEmployees.filter(isPartsServiceFacilityEmployee) },
+            q3: { status: 'Final', label: 'Q3 2026', asOf: '2026-09-30', summary: turnoverSummary(partsServiceQ3Rows), locations: partsServiceQ3Rows, events: partsServiceQ3Events, baseEmployees: partsServiceQ3Employees },
+            ytd: { status: easternDateKey() >= '2027-01-01' ? 'Final Annual' : 'Current', label: easternDateKey() >= '2027-01-01' ? '2026 Final Annual' : '2026 Year to Date', asOf: turnoverAsOf, summary: turnoverSummary(partsServiceYtdRows), locations: partsServiceYtdRows, events: partsServiceYtdEvents, baseEmployees: ytdBaseEmployees.filter(employee => isPartsServiceFacilityEmployee(employee, partsServiceClassificationsByTitle)) },
           },
           excluded: {
             leave: 'Leave-status employees remain in the employee denominator and are not counted as turnover.',
@@ -831,4 +947,4 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
   return router;
 }
 
-module.exports = { compensationRecord, createExecutiveRouter, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPreEmploymentCancellation, locationEmployeeDetails };
+module.exports = { compensationRecord, createExecutiveRouter, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap };

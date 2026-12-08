@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Search,
   Send,
+  Settings2,
   ShieldCheck,
   Sparkles,
   UserRoundCheck,
@@ -231,6 +232,24 @@ type HistoryRecord = {
   status: string;
   detail: string;
   reason?: string;
+};
+type PartsServiceClassification = "included" | "excluded" | "review";
+type PartsServiceJobTitleManager = {
+  year: number;
+  locked: boolean;
+  canEdit: boolean;
+  counts: Record<PartsServiceClassification, number>;
+  rows: Array<{
+    jobTitle: string;
+    status: PartsServiceClassification;
+    currentEmployeeCount: number;
+    yearEmployeeCount: number;
+    locations: string[];
+    departments: string[];
+    source: string;
+    updatedAt: string | null;
+    updatedBy: string | null;
+  }>;
 };
 
 function ExecutiveLogin({ onLogin }: { onLogin: () => void }) {
@@ -729,6 +748,12 @@ export default function ExecutiveIntelligence() {
   const [historyError, setHistoryError] = useState("");
   const [injuryView, setInjuryView] = useState<"current" | "annual-osha">("current");
   const [hidePreviousMonthRecords, setHidePreviousMonthRecords] = useState(false);
+  const [showPartsServiceManager, setShowPartsServiceManager] = useState(false);
+  const [partsServiceManager, setPartsServiceManager] = useState<PartsServiceJobTitleManager | null>(null);
+  const [partsServiceManagerBusy, setPartsServiceManagerBusy] = useState(false);
+  const [partsServiceManagerError, setPartsServiceManagerError] = useState("");
+  const [partsServiceTitleSearch, setPartsServiceTitleSearch] = useState("");
+  const [partsServiceStatusFilter, setPartsServiceStatusFilter] = useState<"all" | PartsServiceClassification>("all");
 
   async function loadOverview() {
     const result = await api.get<Overview>("/executive/overview");
@@ -759,6 +784,37 @@ export default function ExecutiveIntelligence() {
       setOverview((current) => current ? { ...current, previousMonthRecordsHidden: next } : current);
     } catch (requestError: any) {
       setError(requestError.response?.data?.error || "The shared month visibility setting could not be updated.");
+    }
+  }
+
+  async function loadPartsServiceManager() {
+    setPartsServiceManagerBusy(true);
+    setPartsServiceManagerError("");
+    try {
+      const result = await api.get<PartsServiceJobTitleManager>("/executive/turnover/parts-service-job-titles?year=2026");
+      setPartsServiceManager(result.data);
+    } catch (requestError: any) {
+      setPartsServiceManagerError(requestError.response?.data?.error || "The Parts / Service Job Title Manager could not be loaded.");
+    } finally {
+      setPartsServiceManagerBusy(false);
+    }
+  }
+
+  async function togglePartsServiceManager() {
+    const next = !showPartsServiceManager;
+    setShowPartsServiceManager(next);
+    if (next && !partsServiceManager) await loadPartsServiceManager();
+  }
+
+  async function updatePartsServiceClassification(jobTitle: string, status: PartsServiceClassification) {
+    setPartsServiceManagerBusy(true);
+    setPartsServiceManagerError("");
+    try {
+      await api.put("/executive/turnover/parts-service-job-titles", { year: 2026, jobTitle, status });
+      await Promise.all([loadPartsServiceManager(), loadOverview()]);
+    } catch (requestError: any) {
+      setPartsServiceManagerError(requestError.response?.data?.error || "The job-title classification could not be updated.");
+      setPartsServiceManagerBusy(false);
     }
   }
 
@@ -983,6 +1039,11 @@ export default function ExecutiveIntelligence() {
   const currentMonthLabel = overview
     ? new Date(`${overview.currentMonth}-01T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" })
     : "current month";
+  const filteredPartsServiceTitles = (partsServiceManager?.rows || []).filter((row) => {
+    const query = partsServiceTitleSearch.trim().toLowerCase();
+    return (partsServiceStatusFilter === "all" || row.status === partsServiceStatusFilter)
+      && (!query || [row.jobTitle, ...row.locations, ...row.departments].some((value) => value.toLowerCase().includes(query)));
+  });
 
   return (
     <div
@@ -1395,14 +1456,104 @@ export default function ExecutiveIntelligence() {
                     Sales are excluded.
                   </p>
                 </div>
-                <span className="rounded-full bg-amber-700 px-3 py-1.5 text-xs font-black text-white">
-                  YTD{" "}
-                  {overview.turnover.partsService.ytd.summary.totalRate.toFixed(
-                    1,
-                  )}
-                  %
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-black text-amber-900 shadow-sm transition hover:bg-amber-100"
+                    onClick={togglePartsServiceManager}
+                    type="button"
+                  >
+                    <Settings2 className="h-4 w-4" />
+                    Job Title Manager
+                    {partsServiceManager?.counts.review ? (
+                      <span className="rounded-full bg-rose-600 px-2 py-0.5 text-white">{partsServiceManager.counts.review} Review</span>
+                    ) : null}
+                  </button>
+                  <span className="rounded-full bg-amber-700 px-3 py-1.5 text-xs font-black text-white">
+                    YTD{" "}
+                    {overview.turnover.partsService.ytd.summary.totalRate.toFixed(1)}%
+                  </span>
+                </div>
               </div>
+              {showPartsServiceManager && (
+                <div className="border-b border-amber-200 bg-white p-4 sm:p-5">
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h4 className="font-black text-slate-950">2026 Parts / Service Job Title Manager</h4>
+                        <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600">
+                          Included titles drive the Parts / Service turnover calculation. Excluded titles do not participate. New or unrecognized titles remain Review Needed until classified. The year locks after year-end.
+                        </p>
+                      </div>
+                      {partsServiceManager && (
+                        <div className="flex flex-wrap gap-2 text-xs font-black">
+                          <span className="rounded-full bg-emerald-100 px-3 py-1.5 text-emerald-800">{partsServiceManager.counts.included} Included</span>
+                          <span className="rounded-full bg-slate-200 px-3 py-1.5 text-slate-700">{partsServiceManager.counts.excluded} Excluded</span>
+                          <span className="rounded-full bg-rose-100 px-3 py-1.5 text-rose-800">{partsServiceManager.counts.review} Review Needed</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_220px]">
+                      <label className="relative">
+                        <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                        <input
+                          className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100"
+                          onChange={(event) => setPartsServiceTitleSearch(event.target.value)}
+                          placeholder="Search job title, location, or department"
+                          value={partsServiceTitleSearch}
+                        />
+                      </label>
+                      <select
+                        className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 outline-none focus:border-amber-500"
+                        onChange={(event) => setPartsServiceStatusFilter(event.target.value as "all" | PartsServiceClassification)}
+                        value={partsServiceStatusFilter}
+                      >
+                        <option value="all">All Classifications</option>
+                        <option value="review">Review Needed</option>
+                        <option value="included">Included</option>
+                        <option value="excluded">Excluded</option>
+                      </select>
+                    </div>
+                    {partsServiceManagerError && <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{partsServiceManagerError}</div>}
+                    {partsServiceManagerBusy && !partsServiceManager ? (
+                      <div className="mt-4 rounded-xl bg-white p-6 text-center text-sm font-bold text-slate-500">Loading job-title classifications…</div>
+                    ) : (
+                      <div className="mt-4 max-h-[560px] space-y-2 overflow-y-auto pr-1">
+                        {filteredPartsServiceTitles.map((row) => (
+                          <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm lg:grid-cols-[minmax(220px,1.1fr)_100px_minmax(260px,1.4fr)_190px] lg:items-center" key={row.jobTitle}>
+                            <div>
+                              <div className="font-black text-slate-900">{row.jobTitle}</div>
+                              <div className="mt-1 text-xs font-semibold text-slate-500">{row.source}</div>
+                            </div>
+                            <div className="text-xs text-slate-600">
+                              <div><span className="font-black text-slate-900">{row.currentEmployeeCount}</span> current</div>
+                              <div><span className="font-black text-slate-900">{row.yearEmployeeCount}</span> in 2026</div>
+                            </div>
+                            <div className="text-xs leading-5 text-slate-600">
+                              <div><span className="font-black text-slate-800">Locations:</span> {row.locations.join(", ") || "None"}</div>
+                              <div><span className="font-black text-slate-800">Departments:</span> {row.departments.join(", ") || "None"}</div>
+                            </div>
+                            <select
+                              aria-label={`Classification for ${row.jobTitle}`}
+                              className={`rounded-xl border px-3 py-2.5 text-sm font-black outline-none ${row.status === "included" ? "border-emerald-300 bg-emerald-50 text-emerald-800" : row.status === "excluded" ? "border-slate-300 bg-slate-100 text-slate-700" : "border-rose-300 bg-rose-50 text-rose-800"}`}
+                              disabled={!partsServiceManager?.canEdit || partsServiceManagerBusy || partsServiceManager?.locked}
+                              onChange={(event) => updatePartsServiceClassification(row.jobTitle, event.target.value as PartsServiceClassification)}
+                              value={row.status}
+                            >
+                              <option value="review">Review Needed</option>
+                              <option value="included">Included in Parts / Service</option>
+                              <option value="excluded">Excluded from Parts / Service</option>
+                            </select>
+                          </div>
+                        ))}
+                        {!filteredPartsServiceTitles.length && !partsServiceManagerBusy && <div className="rounded-xl bg-white p-6 text-center text-sm font-bold text-slate-500">No job titles match this filter.</div>}
+                      </div>
+                    )}
+                    {partsServiceManager && !partsServiceManager.canEdit && (
+                      <p className="mt-3 text-xs font-semibold text-slate-500">Classification decisions are read-only for this account.</p>
+                    )}
+                  </div>
+                </div>
+              )}
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[1080px] text-left text-sm">
                   <thead className="bg-slate-900 text-xs uppercase tracking-wide text-white">
