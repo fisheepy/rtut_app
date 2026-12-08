@@ -135,12 +135,30 @@ const EXECUTIVE_TOOLS = [
   {
     type: 'function',
     name: 'get_employee_employment_change_history',
-    description: 'Get the read-only Employment Change history for one employee, including effective dates, recorded changes, reason, and workflow task status.',
+    description: 'Get the complete read-only Employment Change history from October 1, 2026 onward for one employee, including effective dates, recorded changes, reason/notes, requested payroll/insurance/401(k) work, follow-up work, file tracking, and workflow task status.',
     strict: true,
     parameters: {
       type: 'object', additionalProperties: false,
       properties: { employeeName: { type: 'string', minLength: 2 } },
       required: ['employeeName'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'search_employment_changes',
+    description: 'Search all HR Platform Employment Change records from October 1, 2026 onward. Use this for employee-specific or company-wide questions about completed or in-process changes, date ranges, payroll, insurance, 401(k), employee-information changes, follow-up work, reasons/notes, and workflow status.',
+    strict: true,
+    parameters: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        employeeName: nullableString,
+        dateFrom: nullableString,
+        dateTo: nullableString,
+        status: { type: 'string', enum: ['all', 'in_progress', 'completed'] },
+        changeType: { type: 'string', enum: ['all', 'employee_information', 'payroll', 'insurance', '401k', 'follow_up'] },
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
+      },
+      required: ['employeeName', 'dateFrom', 'dateTo', 'status', 'changeType', 'limit'],
     },
   },
   {
@@ -188,6 +206,66 @@ function taskStatus(task = {}) {
   if (task.finalReviewedAt || task.completedAt) return 'Completed';
   if (task.checkedAt) return 'Awaiting Final Review';
   return task.applicable === true || task.required === true ? 'Incomplete' : 'Not Assigned';
+}
+
+function employmentChangeTaskDetails(task = {}) {
+  return {
+    status: taskStatus(task),
+    actionDate: dateOnly(task.actionDate) || null,
+    checkedAt: task.checkedAt || task.completedAt || null,
+    checkedBy: clean(task.checkedBy || task.completedBy) || null,
+    finalReviewedAt: task.finalReviewedAt || null,
+    finalReviewedBy: clean(task.finalReviewedBy) || null,
+  };
+}
+
+function employmentChangeRecord(record = {}, employee = {}, employmentChangeIncomplete = () => false) {
+  const fileTask = record.tasks?.file || {};
+  const tracker = fileTask.tracker || {};
+  const fields = Array.isArray(tracker.fieldsSnapshot) ? tracker.fieldsSnapshot : [];
+  return {
+    employeeName: clean(record.employeeName) || employeeName(employee) || 'Name not recorded',
+    effectiveDate: dateOnly(record.effectiveDate || record.createdAt),
+    status: employmentChangeIncomplete(record) ? 'In Progress' : 'Completed',
+    reasonNotes: clean(record.reason) || 'Not recorded',
+    employeeInformationChanges: (record.changes || []).map(change => ({
+      field: clean(change.field) || 'Employee information',
+      from: clean(change.from) || 'Not recorded',
+      to: clean(change.to) || 'Not recorded',
+    })),
+    requestedTracking: {
+      payroll: record.requestedTracking?.payroll === true || record.tasks?.payroll?.required === true,
+      insurance: record.requestedTracking?.insurance === true || record.tasks?.insurance?.required === true,
+      retirement401k: record.requestedTracking?.retirement === true || record.tasks?.retirement?.required === true,
+    },
+    requestedPayRate: record.requestedPayRate?.amount != null ? {
+      type: clean(record.requestedPayRate.type) || 'Not recorded',
+      amount: Number(record.requestedPayRate.amount),
+    } : null,
+    followUp: record.followUpIssues === true ? {
+      dueDate: dateOnly(record.followUpUntil) || null,
+      notes: clean(record.followUpNotes) || 'Not recorded',
+      task: employmentChangeTaskDetails(record.tasks?.followUp || record.tasks?.other || {}),
+    } : null,
+    tasks: {
+      file: employmentChangeTaskDetails(fileTask),
+      payroll: employmentChangeTaskDetails(record.tasks?.payroll || {}),
+      insurance: employmentChangeTaskDetails(record.tasks?.insurance || {}),
+      retirement401k: employmentChangeTaskDetails(record.tasks?.retirement || {}),
+    },
+    fileTracker: {
+      status: taskStatus(fileTask),
+      comments: clean(tracker.comments) || null,
+      items: fields.map(field => ({
+        item: clean(field.label) || 'Checklist item',
+        response: clean(tracker.responses?.[field.id]) || 'Not completed',
+      })),
+    },
+    createdAt: record.createdAt || null,
+    createdBy: clean(record.createdBy) || null,
+    updatedAt: record.updatedAt || null,
+    updatedBy: clean(record.updatedBy) || null,
+  };
 }
 
 function employeeMatchResult(employees, requested) {
@@ -325,12 +403,50 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
         .filter(record => dateOnly(record.effectiveDate || record.createdAt) >= EXECUTIVE_PLATFORM_HISTORY_START);
       return {
         employee: safeEmployee(employee), count: records.length, platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START,
-        history: records.map(record => ({
-          effectiveDate: dateOnly(record.effectiveDate), reason: clean(record.reason) || 'Not recorded', status: employmentChangeIncomplete(record) ? 'In Progress' : 'Completed',
-          changes: (record.changes || []).map(change => ({ field: clean(change.field), from: clean(change.from) || 'Not recorded', to: clean(change.to) || 'Not recorded' })),
-          requestedTracking: record.requestedTracking || {},
-          tasks: Object.fromEntries(Object.entries(record.tasks || {}).map(([key, value]) => [key, taskStatus(value)])),
-        })),
+        history: records.map(record => employmentChangeRecord(record, employee, employmentChangeIncomplete)),
+      };
+    }
+    if (name === 'search_employment_changes') {
+      const requestedFrom = dateOnly(args.dateFrom);
+      const requestedTo = dateOnly(args.dateTo);
+      const dateFrom = requestedFrom && requestedFrom > EXECUTIVE_PLATFORM_HISTORY_START ? requestedFrom : EXECUTIVE_PLATFORM_HISTORY_START;
+      if ((clean(args.dateFrom) && !requestedFrom) || (clean(args.dateTo) && !requestedTo) || (requestedTo && dateFrom > requestedTo)) {
+        return { error: 'Enter a valid date range on or after October 1, 2026.', platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START };
+      }
+      let employeeIds = null;
+      if (clean(args.employeeName)) {
+        const matches = findEmployeeMatches(employees, args.employeeName);
+        if (!matches.length) return { count: 0, records: [], message: 'No employee matched that name.', platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START };
+        employeeIds = new Set(matches.map(employee => String(employee._id)));
+      }
+      const employeeById = new Map(employees.map(employee => [String(employee._id), employee]));
+      const records = await db.collection('employee_hr_employment_change').find({}).sort({ effectiveDate: -1, createdAt: -1 }).toArray();
+      const matchesType = record => {
+        if (args.changeType === 'all') return true;
+        if (args.changeType === 'employee_information') return Array.isArray(record.changes) && record.changes.length > 0;
+        if (args.changeType === 'payroll') return record.requestedTracking?.payroll === true || record.tasks?.payroll?.required === true;
+        if (args.changeType === 'insurance') return record.requestedTracking?.insurance === true || record.tasks?.insurance?.required === true;
+        if (args.changeType === '401k') return record.requestedTracking?.retirement === true || record.tasks?.retirement?.required === true;
+        if (args.changeType === 'follow_up') return record.followUpIssues === true;
+        return false;
+      };
+      const filtered = records.filter(record => {
+        const effectiveDate = dateOnly(record.effectiveDate || record.createdAt);
+        const inProgress = employmentChangeIncomplete(record);
+        return effectiveDate >= dateFrom
+          && (!requestedTo || effectiveDate <= requestedTo)
+          && (!employeeIds || employeeIds.has(clean(record.employeeId)))
+          && (args.status === 'all' || (args.status === 'in_progress' ? inProgress : !inProgress))
+          && matchesType(record);
+      });
+      const limit = Math.min(Math.max(Number(args.limit) || 50, 1), 100);
+      return {
+        count: filtered.length,
+        records: filtered.slice(0, limit).map(record => employmentChangeRecord(record, employeeById.get(clean(record.employeeId)) || {}, employmentChangeIncomplete)),
+        truncated: filtered.length > limit,
+        platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START,
+        appliedDateFrom: dateFrom,
+        appliedDateTo: requestedTo || null,
       };
     }
     if (name === 'get_termination_cobra_leave_status') {
@@ -454,7 +570,7 @@ async function answerWithSmartAi({ question, db, employees, compensationRecord, 
   const apiKey = clean(process.env.OPENAI_API_KEY);
   if (!apiKey) return null;
   const model = clean(process.env.OPENAI_EXECUTIVE_MODEL || process.env.OPENAI_MODEL) || 'gpt-6.1-sol';
-  const instructions = 'You are Royal Executive Intelligence, a concise read-only business data assistant. Always use exactly one provided tool before answering. Never guess, calculate missing pay history, expose personal contact information, or provide medical details. Treat tool results as the only source of truth. The platform began official use October 1, 2026. Do not answer historical HR workflow or monthly activity questions for dates before October 2026; state that verified platform history is unavailable. Current-state roster, headcount, and current-pay questions remain available. Training and Work-Related Injury officially launch January 1, 2027. Never present Training or Injury records dated before 2027 as official company activity; clearly label them as testing data and exclude them from official counts.';
+  const instructions = 'You are Royal Executive Intelligence, a concise read-only business data assistant. Always use exactly one provided tool before answering. Never guess, calculate missing pay history, expose personal contact information, or provide medical details. Treat tool results as the only source of truth. The platform began official use October 1, 2026. Do not answer historical HR workflow or monthly activity questions for dates before October 2026; state that verified platform history is unavailable. All Employment Change records processed through the HR Platform on or after October 1, 2026 are available: use search_employment_changes for company-wide, date-range, status, or change-type questions, and get_employee_employment_change_history for one employee\'s full history. Current-state roster, headcount, and current-pay questions remain available. Training and Work-Related Injury officially launch January 1, 2027. Never present Training or Injury records dated before 2027 as official company activity; clearly label them as testing data and exclude them from official counts.';
   const first = await callResponsesApi({ model, instructions, input: question, tools: EXECUTIVE_TOOLS, tool_choice: 'required', parallel_tool_calls: false, store: false }, apiKey);
   const calls = (first.output || []).filter(item => item.type === 'function_call');
   if (!calls.length) throw new Error('Smart AI did not select a read-only data tool.');
@@ -467,7 +583,7 @@ async function answerWithSmartAi({ question, db, employees, compensationRecord, 
   }
   const final = await callResponsesApi({
     model, store: false,
-    instructions: 'Answer the executive question only from the verified Royal tool results supplied below. Be concise and direct. If clarification is needed, ask one precise question. Do not infer missing facts. Do not mention internal tool names. Verified platform history begins October 1, 2026; for earlier historical workflow or monthly activity questions, say the data is unavailable. Current-state roster, headcount, and current-pay questions remain available. Training and Injury officially launch January 1, 2027; pre-2027 records are testing only and must never be stated as official activity or included in official counts. Return plain text, using short bullets only when useful.',
+    instructions: 'Answer the executive question only from the verified Royal tool results supplied below. Be concise and direct. If clarification is needed, ask one precise question. Do not infer missing facts. Do not mention internal tool names. Verified platform history begins October 1, 2026; for earlier historical workflow or monthly activity questions, say the data is unavailable. Employment Change records processed through the HR Platform from October 1, 2026 onward are official and may be summarized with their recorded changes, reasons/notes, requested work, follow-up, file-tracker status, task status, and audit details. Current-state roster, headcount, and current-pay questions remain available. Training and Injury officially launch January 1, 2027; pre-2027 records are testing only and must never be stated as official activity or included in official counts. Return plain text, using short bullets only when useful.',
     input: `Executive question:\n${question}\n\nVerified Royal data:\n${JSON.stringify(toolResults)}`,
   }, apiKey);
   const answer = extractOutputText(final);

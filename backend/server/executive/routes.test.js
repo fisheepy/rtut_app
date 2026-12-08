@@ -79,6 +79,44 @@ test('uses strict read-only tool schemas', () => {
   }
 });
 
+test('searches complete Employment Change processing records from October 2026 onward', async () => {
+  const employees = [
+    { _id: 'employee-1', 'First Name': 'Alex', 'Last Name': 'Example', 'Position Status': 'Active' },
+  ];
+  const records = [
+    {
+      employeeId: 'employee-1', employeeName: 'Alex Example', effectiveDate: '2026-11-15', reason: 'Promotion and payroll update',
+      changes: [{ field: 'Job Title', from: 'Advisor', to: 'Manager' }],
+      requestedTracking: { payroll: true, insurance: false, retirement: false },
+      requestedPayRate: { type: 'Annual Salary', amount: 90000 },
+      followUpIssues: true, followUpUntil: '2026-12-15', followUpNotes: 'Confirm department transition',
+      tasks: {
+        file: { required: true, checkedAt: '2026-11-16', checkedBy: 'admin@example.com', tracker: { comments: 'Documents received', fieldsSnapshot: [{ id: 'approval', label: 'Approval' }], responses: { approval: 'Yes' } } },
+        payroll: { required: true, applicable: true, actionDate: '2026-11-20', checkedAt: '2026-11-21', checkedBy: 'payroll@example.com' },
+        insurance: { required: false, applicable: false }, retirement: { required: false, applicable: false }, followUp: { required: true },
+      },
+    },
+    { employeeId: 'employee-1', employeeName: 'Alex Example', effectiveDate: '2026-09-30', reason: 'Legacy record', changes: [] },
+  ];
+  const cursor = { sort() { return this; }, async toArray() { return records; } };
+  const resolve = createToolResolver({
+    db: { collection: () => ({ find: () => cursor }) }, employees, compensationRecord: () => null,
+    employmentChangeIncomplete: record => !record.tasks?.file?.finalReviewedAt || (record.tasks?.payroll?.required === true && !record.tasks?.payroll?.finalReviewedAt),
+  });
+  const result = await resolve('search_employment_changes', {
+    employeeName: 'Alex', dateFrom: null, dateTo: null, status: 'in_progress', changeType: 'payroll', limit: 50,
+  });
+  assert.equal(result.count, 1);
+  assert.equal(result.platformHistoryStartDate, '2026-10-01');
+  assert.equal(result.records[0].employeeName, 'Alex Example');
+  assert.equal(result.records[0].reasonNotes, 'Promotion and payroll update');
+  assert.deepEqual(result.records[0].requestedPayRate, { type: 'Annual Salary', amount: 90000 });
+  assert.equal(result.records[0].tasks.payroll.actionDate, '2026-11-20');
+  assert.equal(result.records[0].fileTracker.comments, 'Documents received');
+  assert.deepEqual(result.records[0].fileTracker.items, [{ item: 'Approval', response: 'Yes' }]);
+  assert.equal(result.records[0].followUp.notes, 'Confirm department transition');
+});
+
 test('extracts text from a Responses API result', () => {
   assert.equal(extractOutputText({ output: [{ content: [{ type: 'output_text', text: 'Verified answer' }] }] }), 'Verified answer');
 });
