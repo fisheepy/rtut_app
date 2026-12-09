@@ -263,10 +263,10 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       subtitle: 'Enterprise workforce, safety, and operating-system review',
       royalStandard: 75,
       scoringBands: [
-        { minimum: 85, maximum: 100, label: 'Strong' },
-        { minimum: 75, maximum: 84, label: 'Meets Royal Standard' },
-        { minimum: 60, maximum: 74, label: 'Improvement Needed' },
         { minimum: 0, maximum: 59, label: 'Priority Attention' },
+        { minimum: 60, maximum: 74, label: 'Improvement Needed' },
+        { minimum: 75, maximum: 84, label: 'Meets Royal Standard' },
+        { minimum: 85, maximum: 100, label: 'Strong' },
       ],
       sections: [
         { id: 'workforce-stability', title: 'Workforce Stability', weight: 25, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Company turnover versus target', 'Voluntary turnover', 'Location concentration', 'Early turnover', 'Critical-position stability'] },
