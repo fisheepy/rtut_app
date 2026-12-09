@@ -261,12 +261,19 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       reportingPeriod: { from: '2026-01-01', to: '2026-12-31' },
       title: '2026 People & Safety Annual Assessment',
       subtitle: 'Enterprise workforce, safety, and operating-system review',
+      royalStandard: 75,
+      scoringBands: [
+        { minimum: 85, maximum: 100, label: 'Strong' },
+        { minimum: 75, maximum: 84, label: 'Meets Royal Standard' },
+        { minimum: 60, maximum: 74, label: 'Improvement Needed' },
+        { minimum: 0, maximum: 59, label: 'Priority Attention' },
+      ],
       sections: [
-        { id: 'workforce-stability', title: 'Workforce Stability', weight: 25, status: 'Not Assessed' },
-        { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Not Assessed' },
-        { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Not Assessed' },
-        { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Not Assessed' },
-        { id: 'operational-recruitment-efficiency', title: 'Operational & Recruitment Efficiency', weight: 20, status: 'Not Assessed' },
+        { id: 'workforce-stability', title: 'Workforce Stability', weight: 25, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Company turnover versus target', 'Voluntary turnover', 'Location concentration', 'Early turnover', 'Critical-position stability'] },
+        { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Required training completion', 'Orientation and onboarding readiness', 'Critical-position coverage', 'Management and technical pipeline', 'Internal development and movement'] },
+        { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['External market alignment', 'Internal base-pay consistency', 'Job-title and job-family structure', 'FLSA and pay-type consistency', 'Compensation governance'] },
+        { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Score Pending', dataConfidence: 'Readiness Assessment', criteria: ['Injury workflow readiness', 'Investigation and corrective-action design', 'OSHA tracking readiness', 'Cost and WC tracking readiness', 'Accident, Near Miss, and Unsafe Act readiness'] },
+        { id: 'operational-recruitment-efficiency', title: 'Operational & Recruitment Efficiency', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Recruitment efficiency', 'Candidate conversion and no-starts', 'New-hire retention', 'Workflow completion time', 'Integration and administrative efficiency'] },
       ],
     });
   });

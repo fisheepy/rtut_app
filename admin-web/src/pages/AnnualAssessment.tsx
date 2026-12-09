@@ -20,7 +20,9 @@ type Assessment = {
   reportingPeriod: { from: string; to: string };
   title: string;
   subtitle: string;
-  sections: Array<{ id: string; title: string; weight: number; status: string }>;
+  royalStandard: number;
+  scoringBands: Array<{ minimum: number; maximum: number; label: string }>;
+  sections: Array<{ id: string; title: string; weight: number; status: string; dataConfidence: string; criteria: string[] }>;
 };
 
 const sectionIcons = [UsersRound, Sparkles, TrendingUp, ShieldCheck, Building2];
@@ -78,6 +80,33 @@ export default function AnnualAssessment() {
         </div>
       </section>
 
+      <section className="rounded-3xl border border-slate-200 bg-slate-950 p-7 text-white shadow-xl">
+        <div className="grid gap-7 lg:grid-cols-[0.72fr_1.28fr] lg:items-center">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-300">Royal Management Standard</p>
+            <div className="mt-3 flex items-end gap-2">
+              <span className="text-7xl font-black leading-none">{assessment.royalStandard}</span>
+              <span className="pb-2 text-xl font-black text-slate-400">/ 100</span>
+            </div>
+            <p className="mt-4 text-sm leading-6 text-slate-300">Scores at or above 75 meet Royal's management standard. The 2026 results will become the internal baseline for future annual comparisons.</p>
+          </div>
+          <div>
+            <div className="grid grid-cols-4 overflow-hidden rounded-2xl border border-white/10">
+              {assessment.scoringBands.map((band, index) => (
+                <div className={["p-4", index === 0 ? "bg-emerald-500/25" : index === 1 ? "bg-blue-500/25" : index === 2 ? "bg-amber-500/25" : "bg-rose-500/25"].join(" ")} key={band.label}>
+                  <p className="text-xl font-black">{band.minimum}–{band.maximum}</p>
+                  <p className="mt-1 text-xs font-bold leading-5 text-slate-200">{band.label}</p>
+                </div>
+              ))}
+            </div>
+            <div className="relative mt-7 h-3 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500">
+              <div className="absolute -top-3 h-9 w-1 rounded-full bg-white shadow-lg" style={{ left: `${assessment.royalStandard}%` }} />
+              <span className="absolute top-5 -translate-x-1/2 text-xs font-black text-cyan-200" style={{ left: `${assessment.royalStandard}%` }}>75 standard</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
         <article className="rounded-3xl border border-indigo-100 bg-white p-7 shadow-lg">
           <p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-600">Assessment foundation</p>
@@ -126,10 +155,6 @@ export default function AnnualAssessment() {
               </div>
             ))}
           </div>
-          <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4">
-            <p className="text-sm font-black text-emerald-950">Compliance foundation</p>
-            <p className="mt-1 text-sm leading-6 text-emerald-900">Royal maintained full compliance across the assessed HR and Safety processes. Compliance controls and audit history support the assessment but are not scored as a separate dimension.</p>
-          </div>
         </div>
       </section>
 
@@ -152,7 +177,20 @@ export default function AnnualAssessment() {
                 </div>
                 <h3 className="mt-5 text-lg font-black text-slate-950">{section.title}</h3>
                 <p className="mt-2 text-2xl font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</p>
-                <p className="mt-2 text-sm leading-6 text-slate-500">Baseline measures, findings, business impact, and 2027 priorities will be developed in this chapter.</p>
+                <div className="mt-4 rounded-xl bg-slate-50 p-4">
+                  <div className="flex items-center justify-between gap-3 text-xs font-black uppercase tracking-wide">
+                    <span className="text-slate-500">2026 score</span><span className="text-slate-950">Pending / 100</span>
+                  </div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
+                    <div className="h-full w-3/4 border-r-2 border-dashed border-indigo-700 bg-transparent" />
+                  </div>
+                  <div className="mt-2 flex justify-between text-[11px] font-bold text-slate-400"><span>0</span><span>Royal Standard 75</span><span>100</span></div>
+                </div>
+                <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500">Scoring components</p>
+                <ul className="mt-2 space-y-1.5 text-sm leading-5 text-slate-600">
+                  {section.criteria.map((criterion) => <li className="flex gap-2" key={criterion}><span className="font-black text-indigo-600">•</span><span>{criterion}</span></li>)}
+                </ul>
+                <p className="mt-4 text-xs font-bold text-slate-500">Data confidence: <span className="text-slate-800">{section.dataConfidence}</span></p>
                 <div className="mt-5 flex items-center gap-2 text-sm font-bold text-indigo-700">Next step pending <ArrowRight className="h-4 w-4" /></div>
               </article>
             );
