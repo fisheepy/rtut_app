@@ -260,14 +260,13 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       audience: 'Myra Review Only',
       reportingPeriod: { from: '2026-01-01', to: '2026-12-31' },
       title: '2026 People & Safety Annual Assessment',
-      subtitle: 'Enterprise workforce, safety, compliance, and operating-system review',
+      subtitle: 'Enterprise workforce, safety, and operating-system review',
       sections: [
-        { id: 'workforce-stability', title: 'Workforce Stability', status: 'Not Assessed' },
-        { id: 'talent-readiness', title: 'Talent Readiness', status: 'Not Assessed' },
-        { id: 'pay-structure', title: 'Pay & Workforce Structure', status: 'Not Assessed' },
-        { id: 'safety-performance', title: 'Safety Performance', status: 'Not Assessed' },
-        { id: 'compliance-integrity', title: 'Compliance & File Integrity', status: 'Not Assessed' },
-        { id: 'operational-efficiency', title: 'Operational Efficiency', status: 'Not Assessed' },
+        { id: 'workforce-stability', title: 'Workforce Stability', weight: 25, status: 'Not Assessed' },
+        { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Not Assessed' },
+        { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Not Assessed' },
+        { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Not Assessed' },
+        { id: 'operational-recruitment-efficiency', title: 'Operational & Recruitment Efficiency', weight: 20, status: 'Not Assessed' },
       ],
     });
   });

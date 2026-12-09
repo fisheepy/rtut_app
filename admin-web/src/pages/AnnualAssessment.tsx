@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
-  ClipboardCheck,
   LockKeyhole,
   ShieldCheck,
   Sparkles,
@@ -21,10 +20,11 @@ type Assessment = {
   reportingPeriod: { from: string; to: string };
   title: string;
   subtitle: string;
-  sections: Array<{ id: string; title: string; status: string }>;
+  sections: Array<{ id: string; title: string; weight: number; status: string }>;
 };
 
-const sectionIcons = [UsersRound, Sparkles, TrendingUp, ShieldCheck, ClipboardCheck, Building2];
+const sectionIcons = [UsersRound, Sparkles, TrendingUp, ShieldCheck, Building2];
+const assessmentColors = ["#1d4ed8", "#0891b2", "#7c3aed", "#059669", "#d97706"];
 
 export default function AnnualAssessment() {
   const [assessment, setAssessment] = useState<Assessment | null>(null);
@@ -82,7 +82,7 @@ export default function AnnualAssessment() {
         <article className="rounded-3xl border border-indigo-100 bg-white p-7 shadow-lg">
           <p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-600">Assessment foundation</p>
           <h2 className="mt-2 text-2xl font-black text-slate-950">Build the annual enterprise health baseline</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">This private workspace will combine workforce stability, talent readiness, compensation structure, safety performance, compliance integrity, and operating efficiency. We will complete each chapter together before any executive publication.</p>
+          <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">This private workspace will combine workforce stability, talent readiness, compensation structure, safety performance, and operational and recruitment efficiency. We will complete each chapter together before any executive publication.</p>
         </article>
         <article className="rounded-3xl border border-emerald-200 bg-emerald-50 p-7 shadow-lg">
           <div className="flex items-center gap-3">
@@ -96,11 +96,48 @@ export default function AnnualAssessment() {
         </article>
       </section>
 
+      <section className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-7 shadow-lg lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+        <div className="flex justify-center">
+          <div
+            aria-label="Assessment dimension weights"
+            className="relative grid h-72 w-72 place-items-center rounded-full shadow-xl"
+            style={{ background: "conic-gradient(#1d4ed8 0 25%, #0891b2 25% 40%, #7c3aed 40% 60%, #059669 60% 80%, #d97706 80% 100%)" }}
+          >
+            <div className="grid h-44 w-44 place-items-center rounded-full border border-white/70 bg-white text-center shadow-inner">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-indigo-600">2026</p>
+                <p className="mt-1 text-xl font-black leading-tight text-slate-950">Enterprise<br />Assessment</p>
+                <p className="mt-2 text-xs font-bold text-slate-500">Five dimensions</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-600">Assessment weighting</p>
+          <h2 className="mt-2 text-2xl font-black text-slate-950">One enterprise view, five management lenses</h2>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            {assessment.sections.map((section, index) => (
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3" key={section.id}>
+                <div className="flex items-center gap-3">
+                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: assessmentColors[index] }} />
+                  <span className="text-sm font-bold text-slate-700">{section.title}</span>
+                </div>
+                <span className="text-sm font-black text-slate-950">{section.weight}%</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4">
+            <p className="text-sm font-black text-emerald-950">Compliance foundation</p>
+            <p className="mt-1 text-sm leading-6 text-emerald-900">Royal maintained full compliance across the assessed HR and Safety processes. Compliance controls and audit history support the assessment but are not scored as a separate dimension.</p>
+          </div>
+        </div>
+      </section>
+
       <section>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-600">Assessment chapters</p>
-            <h2 className="mt-1 text-2xl font-black text-slate-950">Six dimensions of enterprise health</h2>
+            <h2 className="mt-1 text-2xl font-black text-slate-950">Five dimensions of enterprise health</h2>
           </div>
           <p className="text-sm font-semibold text-slate-500">All scores are pending review</p>
         </div>
@@ -114,6 +151,7 @@ export default function AnnualAssessment() {
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-slate-500">{section.status}</span>
                 </div>
                 <h3 className="mt-5 text-lg font-black text-slate-950">{section.title}</h3>
+                <p className="mt-2 text-2xl font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</p>
                 <p className="mt-2 text-sm leading-6 text-slate-500">Baseline measures, findings, business impact, and 2027 priorities will be developed in this chapter.</p>
                 <div className="mt-5 flex items-center gap-2 text-sm font-bold text-indigo-700">Next step pending <ArrowRight className="h-4 w-4" /></div>
               </article>
