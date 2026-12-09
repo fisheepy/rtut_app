@@ -250,6 +250,28 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
   const createClient = () => new MongoClient(uri, { serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true } });
   router.use(requireExecutiveSession);
 
+  router.get('/annual-assessment/2026', (req, res) => {
+    if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
+      return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
+    }
+    return res.json({
+      year: 2026,
+      status: 'Private Draft',
+      audience: 'Myra Review Only',
+      reportingPeriod: { from: '2026-01-01', to: '2026-12-31' },
+      title: '2026 People & Safety Annual Assessment',
+      subtitle: 'Enterprise workforce, safety, compliance, and operating-system review',
+      sections: [
+        { id: 'workforce-stability', title: 'Workforce Stability', status: 'Not Assessed' },
+        { id: 'talent-readiness', title: 'Talent Readiness', status: 'Not Assessed' },
+        { id: 'pay-structure', title: 'Pay & Workforce Structure', status: 'Not Assessed' },
+        { id: 'safety-performance', title: 'Safety Performance', status: 'Not Assessed' },
+        { id: 'compliance-integrity', title: 'Compliance & File Integrity', status: 'Not Assessed' },
+        { id: 'operational-efficiency', title: 'Operational Efficiency', status: 'Not Assessed' },
+      ],
+    });
+  });
+
   router.put('/workforce-activity/previous-month-visibility', async (req, res) => {
     if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
       return res.status(403).json({ error: 'Only Myra Yu can change the shared previous-month display.' });

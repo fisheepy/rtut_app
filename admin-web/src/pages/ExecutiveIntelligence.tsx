@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   Bot,
   Building2,
   Eye,
@@ -1074,14 +1075,22 @@ export default function ExecutiveIntelligence() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-3">
             {overview?.email.toLowerCase() === "myu@royaltrailersales.com" && (
-              <button
-                className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-white/10 px-4 py-2.5 text-sm font-bold text-cyan-50 transition hover:bg-white/20"
-                onClick={togglePreviousMonthRecords}
-                type="button"
-              >
-                {hidePreviousMonthRecords ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-                {hidePreviousMonthRecords ? `Show ${previousMonthLabel}` : `Hide ${previousMonthLabel}`}
-              </button>
+              <>
+                <Link
+                  className="inline-flex items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-300/15 px-4 py-2.5 text-sm font-bold text-amber-50 transition hover:bg-amber-300/25"
+                  to="/executive-intelligence/annual-assessment/2026"
+                >
+                  2026 Annual Assessment <ArrowRight className="h-4 w-4" />
+                </Link>
+                <button
+                  className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-white/10 px-4 py-2.5 text-sm font-bold text-cyan-50 transition hover:bg-white/20"
+                  onClick={togglePreviousMonthRecords}
+                  type="button"
+                >
+                  {hidePreviousMonthRecords ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                  {hidePreviousMonthRecords ? `Show ${previousMonthLabel}` : `Hide ${previousMonthLabel}`}
+                </button>
+              </>
             )}
             <button
               className="inline-flex items-center gap-2 text-sm font-bold text-slate-300 hover:text-white"
