@@ -273,7 +273,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Required training completion', 'Orientation and onboarding readiness', 'Critical-position coverage', 'Management and technical pipeline', 'Internal development and movement'] },
         { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['External market alignment', 'Internal base-pay consistency', 'Job-title and job-family structure', 'FLSA and pay-type consistency', 'Compensation governance'] },
         { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Score Pending', dataConfidence: 'Readiness Assessment', criteria: ['Injury workflow readiness', 'Investigation and corrective-action design', 'OSHA tracking readiness', 'Cost and WC tracking readiness', 'Accident, Near Miss, and Unsafe Act readiness'] },
-        { id: 'operational-recruitment-efficiency', title: 'Operational & Recruitment Efficiency', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Recruitment efficiency', 'Candidate conversion and no-starts', 'New-hire retention', 'Workflow completion time', 'Integration and administrative efficiency'] },
+        { id: 'operational-recruitment-efficiency', title: 'Operational Efficiency', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Recruitment efficiency', 'Candidate conversion and no-starts', 'New-hire retention', 'Workflow completion time', 'Integration and administrative efficiency'] },
       ],
     });
   });
