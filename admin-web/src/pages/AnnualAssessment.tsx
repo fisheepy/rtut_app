@@ -176,6 +176,13 @@ export default function AnnualAssessment() {
         </div>
 
         <div className="mt-7 space-y-4 lg:hidden">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-indigo-50/40 to-amber-50/60 px-2 pt-2 shadow-inner">
+            <img
+              alt="Enterprise assessment tree with five weighted branches"
+              className="mx-auto h-auto w-full max-w-2xl object-contain drop-shadow-[0_18px_24px_rgba(30,41,59,0.2)]"
+              src="/assets/enterprise-assessment-tree.webp"
+            />
+          </div>
           <div className="rounded-2xl bg-slate-950 p-5 text-center text-white shadow-lg">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 overall score</p>
             <p className="mt-2 text-3xl font-black">Pending</p>
