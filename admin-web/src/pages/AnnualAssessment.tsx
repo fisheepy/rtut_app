@@ -201,11 +201,11 @@ export default function AnnualAssessment() {
           </div>
           <p className="text-sm font-semibold text-slate-500">All scores are pending review</p>
         </div>
-        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-6">
           {assessment.sections.map((section, index) => {
             const Icon = sectionIcons[index] || Sparkles;
             return (
-              <article className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg" key={section.id}>
+              <article className={`group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg xl:col-span-2 ${index === 3 ? "xl:col-start-2" : ""}`} key={section.id}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="grid h-11 w-11 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Icon className="h-6 w-6" /></div>
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-slate-500">{section.status}</span>
