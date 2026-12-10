@@ -396,7 +396,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const averageVacancyDays = knownVacancyDays.length ? Math.round(knownVacancyDays.reduce((sum, value) => sum + value, 0) / knownVacancyDays.length) : 0;
 
       const componentScores = {
-        totalTurnover: scoreByUpperBounds(summary.totalRate, [[15, 100], [18, 90], [20, 80], [23, 70], [27, 60], [1000, 45]]),
+        totalTurnover: scoreByUpperBounds(summary.totalRate, [[15, 100], [17, 95], [20, 90], [23, 85], [25, 80], [30, 70], [1000, 55]]),
         voluntaryTurnover: scoreByUpperBounds(summary.voluntaryRate, [[8, 100], [10, 90], [12, 80], [15, 70], [18, 60], [1000, 45]]),
         earlyTurnover: scoreByUpperBounds(early365Share, [[15, 100], [25, 90], [35, 80], [45, 70], [55, 60], [1000, 45]]),
         locationStability: Math.max(45, 100 - highTurnoverLocations.length * 10),
@@ -413,7 +413,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         locationStability: { threshold: 20, highTurnoverLocations },
         criticalPositions: { definition: 'Manager and above, identified by managed direct reports or management-level title evidence.', totalDepartures: criticalEvents.length, openAtYearEnd: openCriticalRoles, averageVacancyDays, events: criticalEvents },
         componentScores: [
-          { id: 'total-turnover', label: 'Total Turnover', weight: 30, score: componentScores.totalTurnover, value: `${summary.totalRate.toFixed(1)}%`, note: `${summary.total} valid turnover events in an employee base of ${summary.denominator}.`, scoringRule: '≤15%=100; ≤18%=90; ≤20%=80; ≤23%=70; ≤27%=60; >27%=45', detailTarget: 'total-turnover-detail' },
+          { id: 'total-turnover', label: 'Total Turnover', weight: 30, score: componentScores.totalTurnover, value: `${summary.totalRate.toFixed(1)}%`, note: `${summary.total} valid turnover events in an employee base of ${summary.denominator}.`, scoringRule: '≤15%=100; >15–17%=95; >17–20%=90; >20–23%=85; >23–25%=80; >25–30%=70; >30%=55', detailTarget: 'total-turnover-detail' },
           { id: 'voluntary-turnover', label: 'Voluntary Turnover', weight: 20, score: componentScores.voluntaryTurnover, value: `${summary.voluntaryRate.toFixed(1)}%`, note: `${summary.voluntary} voluntary departures; ${summary.involuntary} involuntary departures.`, scoringRule: '≤8%=100; ≤10%=90; ≤12%=80; ≤15%=70; ≤18%=60; >18%=45', detailTarget: 'voluntary-turnover-detail' },
           { id: 'early-turnover', label: 'Early Turnover', weight: 20, score: componentScores.earlyTurnover, value: `${early365Share.toFixed(1)}%`, note: `${early365.length} of ${measurableTerminations.length} measurable turnover records occurred within one year.`, scoringRule: '≤15%=100; ≤25%=90; ≤35%=80; ≤45%=70; ≤55%=60; >55%=45', detailTarget: 'early-turnover-detail' },
           { id: 'location-stability', label: 'Location Stability', weight: 15, score: componentScores.locationStability, value: `${highTurnoverLocations.length} location${highTurnoverLocations.length === 1 ? '' : 's'}`, note: `${highTurnoverLocations.length} locations are above the 20% review threshold.`, scoringRule: '100 points less 10 points for each location above 20%; minimum 45', detailTarget: 'location-stability-detail' },
