@@ -140,39 +140,41 @@ export default function AnnualAssessment() {
           <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-600">Branch thickness reflects each dimension's share of the overall assessment. Scores and findings will flow into one enterprise-level result.</p>
         </div>
 
-        <div className="relative mx-auto mt-8 hidden h-[720px] max-w-6xl lg:block">
+        <div className="relative mx-auto mt-8 hidden h-[760px] max-w-6xl lg:block">
           <img
             alt="Enterprise assessment tree with five weighted branches"
-            className="pointer-events-none absolute inset-x-0 bottom-14 mx-auto h-[660px] w-full object-contain drop-shadow-[0_24px_32px_rgba(30,41,59,0.2)]"
+            className="pointer-events-none absolute inset-x-0 bottom-14 mx-auto h-[700px] w-full object-contain drop-shadow-[0_24px_32px_rgba(30,41,59,0.18)]"
             src={assessmentTreeImage}
           />
 
           {assessment.sections.map((section, index) => {
             const Icon = sectionIcons[index] || Sparkles;
-            const positions = ["left-[1%] top-[8%]", "left-[25%] top-0", "right-[25%] top-0", "right-[1%] top-[9%]", "right-[1%] top-[50%]"];
-            const widths = ["w-[29%]", "w-[24%]", "w-[24%]", "w-[29%]", "w-[29%]"];
+            const positions = ["left-[1%] top-[46%]", "left-[17%] top-[13%]", "left-1/2 top-0 -translate-x-1/2", "right-[17%] top-[13%]", "right-[1%] top-[46%]"];
+            const widths = ["w-[21%]", "w-[20%]", "w-[22%]", "w-[20%]", "w-[21%]"];
             return (
-              <article className={`absolute z-10 rounded-2xl border bg-white/90 p-5 shadow-xl backdrop-blur-md ${positions[index]} ${widths[index]}`} key={section.id} style={{ borderColor: `${assessmentColors[index]}66` }}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl text-white shadow-md" style={{ backgroundColor: assessmentColors[index] }}><Icon className="h-5 w-5" /></div>
-                  <span className="rounded-full px-3 py-1 text-sm font-black text-white" style={{ backgroundColor: assessmentColors[index] }}>{section.weight}%</span>
+              <article className={`absolute z-10 rounded-full border bg-white/90 px-4 py-3 shadow-lg backdrop-blur-md ${positions[index]} ${widths[index]}`} key={section.id} style={{ borderColor: `${assessmentColors[index]}66` }}>
+                <div className="flex items-center gap-3">
+                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow-sm" style={{ backgroundColor: assessmentColors[index] }}><Icon className="h-4 w-4" /></div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-black leading-4 text-slate-950">{section.title}</h3>
+                    <p className="mt-1 text-[10px] font-black uppercase tracking-wide text-slate-400">Score pending</p>
+                  </div>
+                  <span className="text-lg font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</span>
                 </div>
-                <h3 className="mt-4 text-base font-black text-slate-950">{section.title}</h3>
-                <p className="mt-2 text-xs font-black uppercase tracking-wide text-slate-400">2026 score · Pending</p>
-                <p className="mt-3 text-sm leading-5 text-slate-600">{section.criteria.slice(0, 2).join(" · ")}</p>
               </article>
             );
           })}
 
-          <div className="absolute bottom-[125px] left-1/2 z-20 w-60 -translate-x-1/2 rounded-3xl border-4 border-white bg-slate-950 px-5 py-5 text-center text-white shadow-2xl">
+          <div className="absolute left-1/2 top-[46%] z-20 grid h-40 w-40 -translate-x-1/2 place-items-center rounded-full border-[6px] border-white bg-slate-950 text-center text-white shadow-2xl">
+            <div>
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 overall score</p>
             <p className="mt-2 text-3xl font-black">Pending</p>
             <p className="mt-2 text-xs font-bold text-slate-300">Royal Standard: {assessment.royalStandard}</p>
+            </div>
           </div>
-          <div className="absolute bottom-0 left-1/2 z-20 w-[48%] -translate-x-1/2 rounded-[2rem] border border-indigo-200 bg-white px-8 py-6 text-center shadow-xl">
+          <div className="absolute bottom-0 left-1/2 z-20 w-[54%] -translate-x-1/2 rounded-2xl border border-indigo-200 bg-white/95 px-8 py-5 text-center shadow-lg backdrop-blur">
             <p className="text-[11px] font-black uppercase tracking-[0.18em] text-indigo-600">Assessment foundation</p>
             <h3 className="mt-2 text-xl font-black text-slate-950">Enterprise Human Capital &amp; Safety Assessment</h3>
-            <p className="mt-2 text-sm leading-5 text-slate-600">Integrated evaluation of workforce health, organizational readiness, safety performance, and operating effectiveness.</p>
           </div>
         </div>
 
@@ -192,13 +194,12 @@ export default function AnnualAssessment() {
           {assessment.sections.map((section, index) => {
             const Icon = sectionIcons[index] || Sparkles;
             return (
-              <article className="rounded-2xl border bg-white p-5 shadow-sm" key={section.id} style={{ borderLeftColor: assessmentColors[index], borderLeftWidth: `${Math.max(6, section.weight - 8)}px` }}>
+              <article className="rounded-full border bg-white px-4 py-3 shadow-sm" key={section.id} style={{ borderLeftColor: assessmentColors[index], borderLeftWidth: `${Math.max(6, section.weight - 8)}px` }}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3"><Icon className="h-5 w-5" style={{ color: assessmentColors[index] }} /><h3 className="text-sm font-black text-slate-950">{section.title}</h3></div>
                   <span className="text-sm font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</span>
                 </div>
-                <p className="mt-3 text-xs font-black uppercase tracking-wide text-slate-400">2026 score · Pending</p>
-                <p className="mt-2 text-sm leading-5 text-slate-600">{section.criteria.slice(0, 2).join(" · ")}</p>
+                <p className="ml-8 mt-1 text-[10px] font-black uppercase tracking-wide text-slate-400">2026 score · Pending</p>
               </article>
             );
           })}
