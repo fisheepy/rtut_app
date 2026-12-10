@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, AlertTriangle, BriefcaseBusiness, CalendarDays, TrendingDown, UsersRound } from "lucide-react";
+import { ArrowLeft, AlertTriangle, BriefcaseBusiness, CalendarDays, TrendingDown, UsersRound, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../shared/api";
 
@@ -9,7 +9,7 @@ type CriticalEvent = TurnoverEvent & { replacement: string; replacementDate: str
 type Analysis = {
   year: number; status: string; analysisAsOf: string; assumption: string; preliminaryScore: number; scoreLabel: string; royalStandard: number;
   summary: { denominator: number; voluntary: number; involuntary: number; total: number; totalRate: number; voluntaryRate: number; involuntaryRate: number };
-  locations: LocationRow[]; unclassified: string[];
+  locations: LocationRow[]; turnoverEvents: TurnoverEvent[]; unclassified: string[];
   earlyTurnover: { measurableTerminations: number; within90Days: number; within90DaysShare: number; withinOneYear: number; withinOneYearShare: number; employeesWithin90Days: TurnoverEvent[]; employeesWithinOneYear: TurnoverEvent[] };
   locationStability: { threshold: number; highTurnoverLocations: LocationRow[] };
   criticalPositions: { definition: string; totalDepartures: number; openAtYearEnd: number; averageVacancyDays: number; events: CriticalEvent[] };
@@ -23,6 +23,7 @@ const scoreStyle = (score: number) => score >= 85 ? "bg-emerald-50 text-emerald-
 export default function WorkforceStabilityAssessment() {
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [error, setError] = useState("");
+  const [turnoverDetail, setTurnoverDetail] = useState<{ title: string; events: TurnoverEvent[] } | null>(null);
 
   useEffect(() => {
     api.get<Analysis>("/executive/annual-assessment/2026/workforce-stability")
@@ -32,6 +33,11 @@ export default function WorkforceStabilityAssessment() {
 
   if (error) return <div className="mx-auto max-w-5xl p-8"><Link className="font-bold text-indigo-700" to="/executive-intelligence/annual-assessment/2026">← Back to Annual Assessment</Link><div className="mt-6 rounded-2xl border border-rose-200 bg-rose-50 p-6 font-bold text-rose-800">{error}</div></div>;
   if (!analysis) return <div className="p-10 text-center font-bold text-slate-500">Building the Workforce Stability analysis…</div>;
+
+  const showTurnoverEmployees = (type: "Voluntary" | "Involuntary", location?: string) => {
+    const events = analysis.turnoverEvents.filter(event => event.type === type && (!location || event.location === location));
+    setTurnoverDetail({ title: `${location || "Royal Total"} · ${type} Terminations`, events });
+  };
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-7 px-4 py-6 sm:px-7 lg:px-10">
@@ -74,7 +80,20 @@ export default function WorkforceStabilityAssessment() {
 
       <section className="scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" id="location-stability-detail">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-600">4 · Location Stability · 15% Weight</p><h2 className="mt-1 text-2xl font-black text-slate-950">Turnover by location</h2></div><p className="text-sm font-bold text-slate-500">Above {analysis.locationStability.threshold}% is flagged for review</p></div>
-        <div className="mt-5 overflow-x-auto"><table className="min-w-full text-left text-sm"><thead className="bg-slate-950 text-white"><tr>{["Location", "Employee Base", "Total", "Total Rate", "Voluntary", "Involuntary", "Assessment"].map(label => <th className="px-4 py-3 font-black" key={label}>{label}</th>)}</tr></thead><tbody>{analysis.locations.map(row => <tr className="border-b border-slate-100" key={row.location}><td className="px-4 py-3 font-black text-slate-950">{row.location}</td><td className="px-4 py-3">{row.denominator}</td><td className="px-4 py-3">{row.total}</td><td className="px-4 py-3 font-black">{row.totalRate.toFixed(1)}%</td><td className="px-4 py-3">{row.voluntaryRate.toFixed(1)}% ({row.voluntary})</td><td className="px-4 py-3">{row.involuntaryRate.toFixed(1)}% ({row.involuntary})</td><td className="px-4 py-3">{row.totalRate > analysis.locationStability.threshold ? <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-800">Review concentration</span> : <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">Within threshold</span>}</td></tr>)}</tbody></table></div>
+        <div className="mt-5 overflow-x-auto">
+          <table className="min-w-full text-left text-sm">
+            <thead className="bg-slate-950 text-white"><tr>{["Location", "Employee Base", "Terminations", "Turnover Rate", "Voluntary", "Involuntary", "Assessment"].map(label => <th className="px-4 py-3 font-black" key={label}>{label}</th>)}</tr></thead>
+            <tbody>
+              <tr className="border-b-2 border-indigo-200 bg-indigo-50">
+                <td className="px-4 py-4 text-base font-black text-indigo-950">Royal Total</td><td className="px-4 py-4 text-base font-black text-indigo-950">{analysis.summary.denominator}</td><td className="px-4 py-4 text-base font-black text-indigo-950">{analysis.summary.total}</td><td className="px-4 py-4 text-base font-black text-indigo-950">{analysis.summary.totalRate.toFixed(1)}%</td>
+                <td className="px-4 py-4"><button className="font-black text-indigo-700 underline decoration-indigo-300 underline-offset-4 hover:text-indigo-950" onClick={() => showTurnoverEmployees("Voluntary")} type="button">{analysis.summary.voluntaryRate.toFixed(1)}% ({analysis.summary.voluntary})</button></td>
+                <td className="px-4 py-4"><button className="font-black text-indigo-700 underline decoration-indigo-300 underline-offset-4 hover:text-indigo-950" onClick={() => showTurnoverEmployees("Involuntary")} type="button">{analysis.summary.involuntaryRate.toFixed(1)}% ({analysis.summary.involuntary})</button></td>
+                <td className="px-4 py-4"><span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-black text-blue-800">Company result</span></td>
+              </tr>
+              {analysis.locations.map(row => <tr className="border-b border-slate-100" key={row.location}><td className="px-4 py-3 font-black text-slate-950">{row.location}</td><td className="px-4 py-3">{row.denominator}</td><td className="px-4 py-3">{row.total}</td><td className="px-4 py-3 font-black">{row.totalRate.toFixed(1)}%</td><td className="px-4 py-3"><button className="font-bold text-indigo-700 underline decoration-indigo-200 underline-offset-4 disabled:cursor-default disabled:text-slate-400 disabled:no-underline" disabled={!row.voluntary} onClick={() => showTurnoverEmployees("Voluntary", row.location)} type="button">{row.voluntaryRate.toFixed(1)}% ({row.voluntary})</button></td><td className="px-4 py-3"><button className="font-bold text-indigo-700 underline decoration-indigo-200 underline-offset-4 disabled:cursor-default disabled:text-slate-400 disabled:no-underline" disabled={!row.involuntary} onClick={() => showTurnoverEmployees("Involuntary", row.location)} type="button">{row.involuntaryRate.toFixed(1)}% ({row.involuntary})</button></td><td className="px-4 py-3">{row.totalRate > analysis.locationStability.threshold ? <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-800">Review concentration</span> : <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-800">Within threshold</span>}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section className="grid gap-6 xl:grid-cols-2">
@@ -83,6 +102,8 @@ export default function WorkforceStabilityAssessment() {
       </section>
 
       {(analysis.unclassified.length > 0 || analysis.calculationNotes.length > 0) && <section className="rounded-3xl border border-amber-200 bg-amber-50 p-6"><div className="flex gap-3"><AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-700" /><div><h2 className="text-lg font-black text-amber-950">Calculation rules and review notes</h2><ul className="mt-3 space-y-2 text-sm leading-6 text-amber-950">{analysis.calculationNotes.map(note => <li key={note}>• {note}</li>)}{analysis.unclassified.length > 0 && <li>• Termination type needs review: {analysis.unclassified.join(", ")}.</li>}</ul></div></div></section>}
+
+      {turnoverDetail && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setTurnoverDetail(null)} role="presentation"><section aria-modal="true" className="max-h-[85vh] w-full max-w-5xl overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={event => event.stopPropagation()} role="dialog"><div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-slate-950 px-6 py-5 text-white"><div><p className="text-xs font-black uppercase tracking-[0.15em] text-cyan-300">Turnover employee details</p><h2 className="mt-1 text-2xl font-black">{turnoverDetail.title}</h2><p className="mt-1 text-sm text-slate-300">{turnoverDetail.events.length} employee{turnoverDetail.events.length === 1 ? "" : "s"}</p></div><button aria-label="Close turnover employee details" className="rounded-full bg-white/10 p-2 hover:bg-white/20" onClick={() => setTurnoverDetail(null)} type="button"><X className="h-5 w-5" /></button></div><div className="max-h-[65vh] overflow-auto p-6"><table className="min-w-full text-left text-sm"><thead className="sticky top-0 bg-slate-100"><tr>{["Employee", "Termination Date", "Type", "Job Title", "Location", "Hire Date", "Tenure"].map(label => <th className="px-3 py-3 font-black text-slate-700" key={label}>{label}</th>)}</tr></thead><tbody>{turnoverDetail.events.map((event, index) => <tr className="border-b border-slate-100" key={`${event.name}-${event.terminationDate}-${index}`}><td className="px-3 py-3 font-black text-slate-950">{event.name}</td><td className="px-3 py-3">{event.terminationDate ? dateLabel(event.terminationDate) : "Q3 baseline — date needs review"}</td><td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-black ${event.type === "Voluntary" ? "bg-blue-100 text-blue-800" : "bg-rose-100 text-rose-800"}`}>{event.type}</span></td><td className="px-3 py-3">{event.jobTitle}</td><td className="px-3 py-3">{event.location}</td><td className="px-3 py-3">{dateLabel(event.hireDate)}</td><td className="px-3 py-3">{event.tenureDays == null ? "Needs review" : `${event.tenureDays} days`}</td></tr>)}</tbody></table></div></section></div>}
     </div>
   );
 }
