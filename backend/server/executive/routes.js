@@ -259,7 +259,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       status: 'Private Draft',
       audience: 'Myra Review Only',
       reportingPeriod: { from: '2026-01-01', to: '2026-12-31' },
-      title: '2026 People & Safety Annual Assessment',
+      title: '2026 Human Capital & Safety Annual Assessment',
       subtitle: 'Enterprise workforce, safety, and operating-system review',
       royalStandard: 75,
       scoringBands: [
