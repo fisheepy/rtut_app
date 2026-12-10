@@ -140,27 +140,18 @@ export default function AnnualAssessment() {
         </div>
 
         <div className="relative mx-auto mt-8 hidden h-[720px] max-w-6xl lg:block">
-          <svg aria-hidden="true" className="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 1000 720">
-            <defs>
-              <linearGradient id="assessmentTrunk" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="#64748b" />
-                <stop offset="100%" stopColor="#312e81" />
-              </linearGradient>
-            </defs>
-            <path d="M500 615 C500 545 500 485 500 410" fill="none" stroke="url(#assessmentTrunk)" strokeLinecap="round" strokeWidth="34" />
-            <path d="M500 480 C435 390 290 305 165 210" fill="none" stroke={assessmentColors[0]} strokeLinecap="round" strokeWidth="19" />
-            <path d="M500 435 C475 330 430 215 390 145" fill="none" stroke={assessmentColors[1]} strokeLinecap="round" strokeWidth="12" />
-            <path d="M500 415 C530 310 575 215 610 145" fill="none" stroke={assessmentColors[2]} strokeLinecap="round" strokeWidth="15" />
-            <path d="M500 485 C570 405 705 325 835 215" fill="none" stroke={assessmentColors[3]} strokeLinecap="round" strokeWidth="15" />
-            <path d="M500 515 C600 490 745 470 850 430" fill="none" stroke={assessmentColors[4]} strokeLinecap="round" strokeWidth="15" />
-          </svg>
+          <img
+            alt="Enterprise assessment tree with five weighted branches"
+            className="pointer-events-none absolute inset-x-0 bottom-14 mx-auto h-[660px] w-full object-contain drop-shadow-[0_24px_32px_rgba(30,41,59,0.2)]"
+            src="/assets/enterprise-assessment-tree.webp"
+          />
 
           {assessment.sections.map((section, index) => {
             const Icon = sectionIcons[index] || Sparkles;
             const positions = ["left-[1%] top-[8%]", "left-[25%] top-0", "right-[25%] top-0", "right-[1%] top-[9%]", "right-[1%] top-[50%]"];
             const widths = ["w-[29%]", "w-[24%]", "w-[24%]", "w-[29%]", "w-[29%]"];
             return (
-              <article className={`absolute z-10 rounded-2xl border bg-white/95 p-5 shadow-xl backdrop-blur ${positions[index]} ${widths[index]}`} key={section.id} style={{ borderColor: `${assessmentColors[index]}55` }}>
+              <article className={`absolute z-10 rounded-2xl border bg-white/90 p-5 shadow-xl backdrop-blur-md ${positions[index]} ${widths[index]}`} key={section.id} style={{ borderColor: `${assessmentColors[index]}66` }}>
                 <div className="flex items-start justify-between gap-3">
                   <div className="grid h-10 w-10 place-items-center rounded-xl text-white shadow-md" style={{ backgroundColor: assessmentColors[index] }}><Icon className="h-5 w-5" /></div>
                   <span className="rounded-full px-3 py-1 text-sm font-black text-white" style={{ backgroundColor: assessmentColors[index] }}>{section.weight}%</span>
