@@ -184,6 +184,16 @@ const turnoverRowsWithRates = rows => rows.map(row => ({
   voluntaryRate: turnoverRate(row.voluntary, row.denominator),
   involuntaryRate: turnoverRate(row.involuntary, row.denominator),
 }));
+const daysBetween = (from, to) => {
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  return Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, Math.round((end - start) / 86400000)) : null;
+};
+const scoreByUpperBounds = (value, bands) => {
+  for (const [maximum, score] of bands) if (value <= maximum) return score;
+  return bands[bands.length - 1]?.[1] || 0;
+};
+const isManagementTitle = value => /\b(manager|director|chief|president|vice president|vp|ceo|coo|cfo|clo)\b/i.test(clean(value));
 const isPreEmploymentCancellation = employee => {
   const hireDate = employeeHireDate(employee);
   const terminationDate = dateOnly(employee?.['Termination Date']);
@@ -276,6 +286,151 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         { id: 'operational-recruitment-efficiency', title: 'Operational Efficiency', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Recruitment efficiency', 'Candidate conversion and no-starts', 'New-hire retention', 'Workflow completion time', 'Integration and administrative efficiency'] },
       ],
     });
+  });
+
+  router.get('/annual-assessment/2026/workforce-stability', async (req, res) => {
+    if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
+      return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
+    }
+    const client = createClient();
+    try {
+      await client.connect();
+      const db = client.db(databaseName);
+      const [employees, terminationRecords, employmentChanges] = await Promise.all([
+        db.collection('employees').find({}).toArray(),
+        db.collection('employee_hr_termination').find({}).toArray(),
+        db.collection('employee_hr_employment_change').find({}).toArray(),
+      ]);
+      const terminationByEmployeeId = new Map(terminationRecords.map(record => [clean(record.employeeId), record]));
+      const employeeByName = new Map(employees.map(employee => [normalize(employeeName(employee)), employee]));
+      const analysisAsOf = '2026-12-31';
+      const locationMap = new Map(TURNOVER_Q3_2026.map(row => [row.location, { ...row, denominator: row.voluntary + row.involuntary }]));
+      const activeAndLeave = employees.filter(employee => {
+        const status = normalize(employee['Position Status']);
+        return !isExcludedTestEmployee(employee) && !isPreEmploymentCancellation(employee) && !dateOnly(employee['Termination Date'])
+          && canonicalTurnoverLocation(employee.Location) !== 'Not Recorded' && ['active', 'leave'].includes(status);
+      });
+      activeAndLeave.forEach(employee => {
+        const location = canonicalTurnoverLocation(employee.Location);
+        const row = locationMap.get(location) || { location, denominator: 0, voluntary: 0, involuntary: 0 };
+        row.denominator += 1;
+        locationMap.set(location, row);
+      });
+
+      const turnoverEvents = TURNOVER_Q3_2026_EVENTS.map(event => {
+        const employee = employeeByName.get(normalize(event.name));
+        return { ...event, terminationDate: dateOnly(employee?.['Termination Date']), hireDate: employeeHireDate(employee), employeeId: employee?._id ? String(employee._id) : '' };
+      });
+      const unclassified = [];
+      for (const employee of employees) {
+        if (isExcludedTestEmployee(employee) || isPreEmploymentCancellation(employee)) continue;
+        const hireDate = employeeHireDate(employee);
+        const terminationDate = dateOnly(employee['Termination Date']);
+        if (!terminationDate || terminationDate < '2026-10-01' || terminationDate > analysisAsOf || (hireDate && terminationDate < hireDate)) continue;
+        if (TURNOVER_Q3_2026_INCLUDED_NAMES.has(normalize(employeeName(employee)))) continue;
+        const terminationType = clean(employee['Termination Type'] || terminationByEmployeeId.get(String(employee._id))?.terminationType);
+        if (['Deceased', 'Retired'].includes(terminationType)) continue;
+        if (!['Voluntary', 'Involuntary'].includes(terminationType)) {
+          unclassified.push(employeeName(employee) || 'Name Not Recorded');
+          continue;
+        }
+        const location = canonicalTurnoverLocation(employee.Location);
+        if (location === 'Not Recorded') continue;
+        const row = locationMap.get(location) || { location, denominator: 0, voluntary: 0, involuntary: 0 };
+        row.denominator += 1;
+        row[terminationType.toLowerCase()] += 1;
+        locationMap.set(location, row);
+        turnoverEvents.push({
+          name: employeeName(employee) || 'Name Not Recorded', type: terminationType, location,
+          jobTitle: clean(employee['Job Title']) || 'Not Recorded', terminationDate, hireDate,
+          employeeId: String(employee._id), period: 'After Q3 2026',
+        });
+      }
+      const locations = turnoverRowsWithRates([...locationMap.values()].sort((a, b) => a.location.localeCompare(b.location)));
+      const summary = turnoverSummary(locations);
+      const datedEvents = turnoverEvents.map(event => {
+        const employee = employeeByName.get(normalize(event.name));
+        const hireDate = event.hireDate || employeeHireDate(employee);
+        const terminationDate = event.terminationDate || dateOnly(employee?.['Termination Date']);
+        return { ...event, hireDate, terminationDate, tenureDays: hireDate && terminationDate ? daysBetween(hireDate, terminationDate) : null };
+      });
+      const early90 = datedEvents.filter(event => event.tenureDays != null && event.tenureDays <= 90);
+      const early365 = datedEvents.filter(event => event.tenureDays != null && event.tenureDays <= 365);
+      const measurableTerminations = datedEvents.filter(event => event.tenureDays != null);
+      const early90Share = measurableTerminations.length ? Math.round(early90.length / measurableTerminations.length * 1000) / 10 : 0;
+      const early365Share = measurableTerminations.length ? Math.round(early365.length / measurableTerminations.length * 1000) / 10 : 0;
+      const highTurnoverLocations = locations.filter(row => row.totalRate > 20);
+
+      const criticalEvents = datedEvents.filter(event => {
+        const employee = employeeByName.get(normalize(event.name));
+        return Number(employee?.['Termination Reassigned Direct Reports'] || 0) > 0 || isManagementTitle(event.jobTitle || employee?.['Job Title']);
+      }).map(event => {
+        const former = employeeByName.get(normalize(event.name)) || {};
+        const terminationDate = event.terminationDate;
+        const replacementName = [clean(former['Termination Replacement Manager First Name']), clean(former['Termination Replacement Manager Last Name'])].filter(Boolean).join(' ');
+        if (replacementName) return { ...event, replacement: replacementName, replacementDate: terminationDate, vacancyDays: 0, replacementStatus: 'Team reassigned at termination' };
+        const titleKey = normalize(event.jobTitle || former['Job Title']);
+        const location = canonicalTurnoverLocation(event.location || former.Location);
+        const hireReplacement = employees
+          .filter(candidate => !isTerminated(candidate) && normalize(candidate['Job Title']) === titleKey && canonicalTurnoverLocation(candidate.Location) === location && employeeHireDate(candidate) > terminationDate)
+          .sort((a, b) => employeeHireDate(a).localeCompare(employeeHireDate(b)))[0];
+        if (hireReplacement) {
+          const replacementDate = employeeHireDate(hireReplacement);
+          return { ...event, replacement: employeeName(hireReplacement), replacementDate, vacancyDays: daysBetween(terminationDate, replacementDate), replacementStatus: 'External/new-hire replacement matched' };
+        }
+        const changeReplacement = employmentChanges
+          .filter(record => dateOnly(record.effectiveDate) > terminationDate && (record.changes || []).some(change => normalize(change?.to) === titleKey))
+          .sort((a, b) => dateOnly(a.effectiveDate).localeCompare(dateOnly(b.effectiveDate)))[0];
+        if (changeReplacement) {
+          const replacement = employees.find(candidate => String(candidate._id) === clean(changeReplacement.employeeId));
+          const replacementDate = dateOnly(changeReplacement.effectiveDate);
+          return { ...event, replacement: employeeName(replacement) || clean(changeReplacement.employeeName) || 'Employee not matched', replacementDate, vacancyDays: daysBetween(terminationDate, replacementDate), replacementStatus: 'Internal employment-change replacement matched' };
+        }
+        const currentIncumbent = employees.find(candidate => !isTerminated(candidate) && normalize(candidate['Job Title']) === titleKey && canonicalTurnoverLocation(candidate.Location) === location);
+        if (currentIncumbent) return { ...event, replacement: employeeName(currentIncumbent), replacementDate: '', vacancyDays: null, replacementStatus: 'Role appears covered; effective date needs review' };
+        return { ...event, replacement: '', replacementDate: '', vacancyDays: terminationDate ? daysBetween(terminationDate, analysisAsOf) : null, replacementStatus: 'Open at year-end under current assumption' };
+      });
+      const knownVacancyDays = criticalEvents.map(event => event.vacancyDays).filter(Number.isFinite);
+      const openCriticalRoles = criticalEvents.filter(event => event.replacementStatus.startsWith('Open at year-end')).length;
+      const averageVacancyDays = knownVacancyDays.length ? Math.round(knownVacancyDays.reduce((sum, value) => sum + value, 0) / knownVacancyDays.length) : 0;
+
+      const componentScores = {
+        totalTurnover: scoreByUpperBounds(summary.totalRate, [[15, 100], [18, 90], [20, 80], [23, 70], [27, 60], [1000, 45]]),
+        voluntaryTurnover: scoreByUpperBounds(summary.voluntaryRate, [[8, 100], [10, 90], [12, 80], [15, 70], [18, 60], [1000, 45]]),
+        earlyTurnover: scoreByUpperBounds(early365Share, [[15, 100], [25, 90], [35, 80], [45, 70], [55, 60], [1000, 45]]),
+        locationStability: Math.max(45, 100 - highTurnoverLocations.length * 10),
+        criticalPositionStability: criticalEvents.length === 0 ? 100 : Math.max(45, 100 - openCriticalRoles * 15 - (averageVacancyDays > 90 ? 15 : averageVacancyDays > 60 ? 10 : averageVacancyDays > 30 ? 5 : 0)),
+      };
+      const preliminaryScore = Math.round(componentScores.totalTurnover * 0.30 + componentScores.voluntaryTurnover * 0.20 + componentScores.earlyTurnover * 0.20 + componentScores.locationStability * 0.15 + componentScores.criticalPositionStability * 0.15);
+      const scoreLabel = preliminaryScore >= 85 ? 'Strong' : preliminaryScore >= 75 ? 'Meets Royal Standard' : preliminaryScore >= 60 ? 'Improvement Needed' : 'Priority Attention';
+
+      return res.json({
+        year: 2026, status: 'Preliminary — Myra Review', analysisAsOf, assumption: 'No additional 2026 employee departures are assumed after the current system record.',
+        preliminaryScore, scoreLabel, royalStandard: 75,
+        summary, locations, turnoverEvents: datedEvents, unclassified,
+        earlyTurnover: { measurableTerminations: measurableTerminations.length, within90Days: early90.length, within90DaysShare: early90Share, withinOneYear: early365.length, withinOneYearShare: early365Share, employeesWithin90Days: early90, employeesWithinOneYear: early365 },
+        locationStability: { threshold: 20, highTurnoverLocations },
+        criticalPositions: { definition: 'Manager and above, identified by managed direct reports or management-level title evidence.', totalDepartures: criticalEvents.length, openAtYearEnd: openCriticalRoles, averageVacancyDays, events: criticalEvents },
+        componentScores: [
+          { id: 'total-turnover', label: 'Total Turnover', weight: 30, score: componentScores.totalTurnover, value: `${summary.totalRate.toFixed(1)}%`, note: 'Royal standard threshold: 20% annual turnover.' },
+          { id: 'voluntary-turnover', label: 'Voluntary Turnover', weight: 20, score: componentScores.voluntaryTurnover, value: `${summary.voluntaryRate.toFixed(1)}%`, note: `${summary.voluntary} voluntary departures.` },
+          { id: 'early-turnover', label: 'Early Turnover', weight: 20, score: componentScores.earlyTurnover, value: `${early365Share.toFixed(1)}%`, note: 'Share of measurable turnover occurring within the first year.' },
+          { id: 'location-stability', label: 'Location Stability', weight: 15, score: componentScores.locationStability, value: `${highTurnoverLocations.length} location${highTurnoverLocations.length === 1 ? '' : 's'}`, note: 'Locations above the 20% turnover threshold.' },
+          { id: 'critical-position-stability', label: 'Critical-Position Stability', weight: 15, score: componentScores.criticalPositionStability, value: `${openCriticalRoles} open`, note: `${criticalEvents.length} management-level departures identified.` },
+        ],
+        calculationNotes: [
+          'Leave-status employees remain in the employee base and are not counted as turnover.',
+          'Retired, deceased, pre-employment cancellations, and test accounts are excluded.',
+          'Early-turnover percentages use only termination records with both a Hire Date and Termination Date.',
+          'Historical replacement matches based on job title and location require administrator review when an effective date is unavailable.',
+        ],
+      });
+    } catch (error) {
+      console.error('Workforce Stability assessment failed:', error);
+      return res.status(500).json({ error: 'Unable to build the Workforce Stability analysis.' });
+    } finally {
+      await client.close().catch(() => {});
+    }
   });
 
   router.put('/workforce-activity/previous-month-visibility', async (req, res) => {

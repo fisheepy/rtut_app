@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -27,6 +27,11 @@ type Assessment = {
 
 const sectionIcons = [UsersRound, Sparkles, TrendingUp, ShieldCheck, Building2];
 const assessmentColors = ["#1d4ed8", "#0891b2", "#7c3aed", "#059669", "#d97706"];
+const workforceStabilityPath = "/executive-intelligence/annual-assessment/2026/workforce-stability";
+
+function AssessmentCard({ href, className, children, style }: { href?: string; className: string; children: ReactNode; style?: CSSProperties }) {
+  return href ? <Link className={className} style={style} to={href}>{children}</Link> : <article className={className} style={style}>{children}</article>;
+}
 
 export default function AnnualAssessment() {
   const [assessment, setAssessment] = useState<Assessment | null>(null);
@@ -132,16 +137,16 @@ export default function AnnualAssessment() {
             const positions = ["left-[1%] top-[46%]", "left-[17%] top-[13%]", "left-1/2 top-0 -translate-x-1/2", "right-[17%] top-[13%]", "right-[1%] top-[46%]"];
             const widths = ["w-[21%]", "w-[20%]", "w-[22%]", "w-[20%]", "w-[21%]"];
             return (
-              <article className={`absolute z-10 rounded-full border bg-white/90 px-4 py-3 shadow-lg backdrop-blur-md ${positions[index]} ${widths[index]}`} key={section.id} style={{ borderColor: `${assessmentColors[index]}66` }}>
+              <AssessmentCard className={`absolute z-10 rounded-full border bg-white/90 px-4 py-3 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:shadow-xl ${positions[index]} ${widths[index]}`} href={section.id === "workforce-stability" ? workforceStabilityPath : undefined} key={section.id} style={{ borderColor: `${assessmentColors[index]}66` }}>
                 <div className="flex items-center gap-3">
                   <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow-sm" style={{ backgroundColor: assessmentColors[index] }}><Icon className="h-4 w-4" /></div>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-black leading-4 text-slate-950">{section.title}</h3>
-                    <p className="mt-1 text-[10px] font-black uppercase tracking-wide text-slate-400">Score pending</p>
+                    <p className="mt-1 text-[10px] font-black uppercase tracking-wide text-slate-400">{section.id === "workforce-stability" ? "Open analysis" : "Score pending"}</p>
                   </div>
                   <span className="text-lg font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</span>
                 </div>
-              </article>
+              </AssessmentCard>
             );
           })}
 
@@ -205,7 +210,7 @@ export default function AnnualAssessment() {
           {assessment.sections.map((section, index) => {
             const Icon = sectionIcons[index] || Sparkles;
             return (
-              <article className={`group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg ${index < 3 ? "xl:col-span-2" : "xl:col-span-3"}`} key={section.id}>
+              <AssessmentCard className={`group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg ${index < 3 ? "xl:col-span-2" : "xl:col-span-3"}`} href={section.id === "workforce-stability" ? workforceStabilityPath : undefined} key={section.id}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="grid h-11 w-11 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Icon className="h-6 w-6" /></div>
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-slate-500">{section.status}</span>
@@ -226,8 +231,8 @@ export default function AnnualAssessment() {
                   {section.criteria.map((criterion) => <li className="flex gap-2" key={criterion}><span className="font-black text-indigo-600">•</span><span>{criterion}</span></li>)}
                 </ul>
                 <p className="mt-4 text-xs font-bold text-slate-500">Data confidence: <span className="text-slate-800">{section.dataConfidence}</span></p>
-                <div className="mt-5 flex items-center gap-2 text-sm font-bold text-indigo-700">Next step pending <ArrowRight className="h-4 w-4" /></div>
-              </article>
+                <div className="mt-5 flex items-center gap-2 text-sm font-bold text-indigo-700">{section.id === "workforce-stability" ? "Open detailed analysis" : "Next step pending"} <ArrowRight className="h-4 w-4" /></div>
+              </AssessmentCard>
             );
           })}
         </div>

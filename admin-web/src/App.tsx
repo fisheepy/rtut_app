@@ -19,6 +19,7 @@ import HourlyEmployeeAnalysis from './pages/HourlyEmployeeAnalysis'
 import SalaryEmployeeAnalysis from './pages/SalaryEmployeeAnalysis'
 import ExecutiveIntelligence from './pages/ExecutiveIntelligence'
 import AnnualAssessment from './pages/AnnualAssessment'
+import WorkforceStabilityAssessment from './pages/WorkforceStabilityAssessment'
 
 type AdminUser = {
   firstName?: string
@@ -342,6 +343,7 @@ export default function App() {
           <Route path="/" element={<HrToolsHub />} />
           <Route path="/executive-intelligence" element={<ExecutiveIntelligence />} />
           <Route path="/executive-intelligence/annual-assessment/2026" element={<AnnualAssessment />} />
+          <Route path="/executive-intelligence/annual-assessment/2026/workforce-stability" element={<WorkforceStabilityAssessment />} />
           <Route path="/payroll-verification" element={<PayrollVerification />} />
           <Route path="/insurance-breakout" element={<InsuranceBreakout />} />
           <Route path="/commission-roster" element={<CommissionRoster />} />
