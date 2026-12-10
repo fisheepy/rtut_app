@@ -2,10 +2,6 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   AlertTriangle,
-  BriefcaseBusiness,
-  CalendarDays,
-  TrendingDown,
-  UsersRound,
   X,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -525,55 +521,6 @@ export default function WorkforceStabilityAssessment() {
               </div>
             </div>
           </div>
-        </article>
-      </section>
-
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <UsersRound className="h-6 w-6 text-indigo-700" />
-          <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500">
-            Employee base
-          </p>
-          <p className="mt-1 text-3xl font-black text-slate-950">
-            {analysis.summary.denominator}
-          </p>
-        </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <TrendingDown className="h-6 w-6 text-rose-600" />
-          <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500">
-            Total turnover
-          </p>
-          <p className="mt-1 text-3xl font-black text-slate-950">
-            {analysis.summary.totalRate.toFixed(1)}%{" "}
-            <span className="text-base text-slate-400">
-              ({analysis.summary.total})
-            </span>
-          </p>
-        </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <CalendarDays className="h-6 w-6 text-amber-600" />
-          <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500">
-            Within first year
-          </p>
-          <p className="mt-1 text-3xl font-black text-slate-950">
-            {analysis.earlyTurnover.withinOneYearShare.toFixed(1)}%{" "}
-            <span className="text-base text-slate-400">
-              ({analysis.earlyTurnover.withinOneYear})
-            </span>
-          </p>
-        </article>
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <BriefcaseBusiness className="h-6 w-6 text-emerald-700" />
-          <p className="mt-4 text-xs font-black uppercase tracking-wide text-slate-500">
-            Critical roles open
-          </p>
-          <p className="mt-1 text-3xl font-black text-slate-950">
-            {analysis.criticalPositions.openAtYearEnd}
-          </p>
-          <p className="mt-1 text-xs font-bold text-slate-500">
-            {analysis.criticalPositions.totalDepartures} management departures
-            reviewed
-          </p>
         </article>
       </section>
 
