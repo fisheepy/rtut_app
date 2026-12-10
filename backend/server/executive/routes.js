@@ -11,7 +11,8 @@ const clean = value => value == null ? '' : String(value).trim();
 const normalize = value => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const employeeName = employee => [clean(employee['First Name']), clean(employee['Last Name'])].filter(Boolean).join(' ');
 const CONFIRMED_PRE_EMPLOYMENT_CANCELLATIONS = new Set(['robert brooks', 'robert brooke']);
-const isExcludedTestEmployee = employee => normalize(employeeName(employee)) === 'yang yang';
+const EXCLUDED_TEST_EMPLOYEES = new Set(['yang yang', 'test1030 test1030']);
+const isExcludedTestEmployee = employee => EXCLUDED_TEST_EMPLOYEES.has(normalize(employeeName(employee)));
 const isTerminated = employee => /^(terminated|inactive)$/i.test(clean(employee['Position Status'])) || Boolean(clean(employee['Termination Date']));
 const money = value => Number.isFinite(Number(value)) ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(Number(value)) : '';
 const dateOnly = value => {

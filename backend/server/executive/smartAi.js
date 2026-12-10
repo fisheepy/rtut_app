@@ -20,7 +20,8 @@ const easternDateKey = () => {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
 };
-const isExcludedTestEmployee = employee => normalize(employeeName(employee)) === 'yang yang';
+const EXCLUDED_TEST_EMPLOYEES = new Set(['yang yang', 'test1030 test1030']);
+const isExcludedTestEmployee = employee => EXCLUDED_TEST_EMPLOYEES.has(normalize(employeeName(employee)));
 const isPreEmploymentCancellation = employee => {
   const hireDate = employeeHireDate(employee);
   const terminationDate = dateOnly(employee['Termination Date']);
