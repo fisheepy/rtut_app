@@ -11,6 +11,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import assessmentTreeImage from "../assets/enterprise-assessment-tree.webp";
 import { api } from "../shared/api";
 
 type Assessment = {
@@ -143,7 +144,7 @@ export default function AnnualAssessment() {
           <img
             alt="Enterprise assessment tree with five weighted branches"
             className="pointer-events-none absolute inset-x-0 bottom-14 mx-auto h-[660px] w-full object-contain drop-shadow-[0_24px_32px_rgba(30,41,59,0.2)]"
-            src="/assets/enterprise-assessment-tree.webp"
+            src={assessmentTreeImage}
           />
 
           {assessment.sections.map((section, index) => {
@@ -180,7 +181,7 @@ export default function AnnualAssessment() {
             <img
               alt="Enterprise assessment tree with five weighted branches"
               className="mx-auto h-auto w-full max-w-2xl object-contain drop-shadow-[0_18px_24px_rgba(30,41,59,0.2)]"
-              src="/assets/enterprise-assessment-tree.webp"
+              src={assessmentTreeImage}
             />
           </div>
           <div className="rounded-2xl bg-slate-950 p-5 text-center text-white shadow-lg">
