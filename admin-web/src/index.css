@@ -137,3 +137,27 @@ textarea {
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
+
+/* Keep the turnover benchmark narrative and scoring standard full-width. */
+#total-turnover-detail > .mt-6.grid {
+  display: block;
+}
+
+#total-turnover-detail > .mt-6.grid > div + div {
+  margin-top: 1.25rem;
+  width: 100%;
+}
+
+#total-turnover-detail > .mt-6.grid > div:nth-child(2) > div:first-child {
+  padding: 1rem 1.5rem;
+  font-size: 0.875rem;
+  letter-spacing: 0.12em;
+}
+
+#total-turnover-detail > .mt-6.grid > div:nth-child(2) > div:nth-child(2) {
+  font-size: 1rem;
+}
+
+#total-turnover-detail > .mt-6.grid > div:nth-child(2) > div:nth-child(2) > div {
+  padding: 1rem 1.5rem;
+}
