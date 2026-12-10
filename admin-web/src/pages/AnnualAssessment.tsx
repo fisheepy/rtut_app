@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Building2,
-  CheckCircle2,
   LockKeyhole,
   ShieldCheck,
   Sparkles,
@@ -112,24 +111,6 @@ export default function AnnualAssessment() {
             </div>
           </div>
         </div>
-      </section>
-
-      <section className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-        <article className="rounded-3xl border border-indigo-100 bg-white p-7 shadow-lg">
-          <p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-600">Assessment foundation</p>
-          <h2 className="mt-2 text-2xl font-black text-slate-950">Build the annual enterprise health baseline</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-600">This private workspace will combine workforce stability, talent readiness, compensation structure, safety performance, and operational and recruitment efficiency. We will complete each chapter together before any executive publication.</p>
-        </article>
-        <article className="rounded-3xl border border-emerald-200 bg-emerald-50 p-7 shadow-lg">
-          <div className="flex items-center gap-3">
-            <CheckCircle2 className="h-7 w-7 text-emerald-700" />
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.15em] text-emerald-700">Phase 1</p>
-              <h2 className="mt-1 text-xl font-black text-emerald-950">Private framework active</h2>
-            </div>
-          </div>
-          <p className="mt-4 text-sm leading-6 text-emerald-900">The page structure and access boundary are ready. Scores, findings, and 2027 targets remain intentionally unassigned.</p>
-        </article>
       </section>
 
       <section className="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-b from-slate-50 to-indigo-50/70 p-5 shadow-lg sm:p-7">
