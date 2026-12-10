@@ -164,11 +164,14 @@ export default function AnnualAssessment() {
             );
           })}
 
-          <div className="absolute left-1/2 top-[39.5%] z-20 grid h-[152px] w-[152px] -translate-x-1/2 place-items-center rounded-full border-[6px] border-white bg-slate-950 text-center text-white shadow-2xl">
-            <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 overall score</p>
-            <p className="mt-2 text-3xl font-black">Pending</p>
-            <p className="mt-2 text-xs font-bold text-slate-300">Royal Standard: {assessment.royalStandard}</p>
+          <div className="absolute left-1/2 top-[40.5%] z-20 grid h-[158px] w-[158px] -translate-x-1/2 place-items-center rounded-full border border-white/80 bg-white/35 shadow-[0_18px_45px_rgba(15,23,42,0.24)] backdrop-blur-[2px]">
+            <div className="grid h-[132px] w-[132px] place-items-center rounded-full border-[4px] border-white bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950 px-3 text-center text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_10px_24px_rgba(15,23,42,0.30)]">
+              <div>
+                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-300">2026 overall</p>
+                <p className="mt-1.5 text-[26px] font-black leading-none">Pending</p>
+                <div className="mx-auto mt-2 h-px w-12 bg-white/25" />
+                <p className="mt-1.5 text-[10px] font-bold text-slate-300">Royal Standard · {assessment.royalStandard}</p>
+              </div>
             </div>
           </div>
           <div className="absolute bottom-0 left-1/2 z-20 w-[54%] -translate-x-1/2 rounded-2xl border border-indigo-200 bg-white/95 px-8 py-5 text-center shadow-lg backdrop-blur">
