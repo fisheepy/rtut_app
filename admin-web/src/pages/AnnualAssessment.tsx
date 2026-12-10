@@ -165,7 +165,7 @@ export default function AnnualAssessment() {
             );
           })}
 
-          <div className="absolute left-1/2 top-[46%] z-20 grid h-40 w-40 -translate-x-1/2 place-items-center rounded-full border-[6px] border-white bg-slate-950 text-center text-white shadow-2xl">
+          <div className="absolute left-1/2 top-[39.5%] z-20 grid h-[152px] w-[152px] -translate-x-1/2 place-items-center rounded-full border-[6px] border-white bg-slate-950 text-center text-white shadow-2xl">
             <div>
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 overall score</p>
             <p className="mt-2 text-3xl font-black">Pending</p>
