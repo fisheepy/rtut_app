@@ -92,17 +92,16 @@ export default function AnnualAssessment() {
             <p className="mt-4 text-sm leading-6 text-slate-300">Scores at or above 75 meet Royal's management standard. The 2026 results will become the internal baseline for future annual comparisons.</p>
           </div>
           <div>
-            <div className="flex overflow-hidden rounded-2xl border border-white/10">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {assessment.scoringBands.map((band) => (
                 <div
                   className={[
-                    "min-w-0 p-4",
+                    "min-w-0 rounded-xl border border-white/10 p-4",
                     band.minimum >= 85 ? "bg-emerald-500/25" : band.minimum >= 75 ? "bg-blue-500/25" : band.minimum >= 60 ? "bg-amber-500/25" : "bg-rose-500/25",
                   ].join(" ")}
                   key={band.label}
-                  style={{ flexBasis: `${band.maximum - band.minimum + (band.maximum === 100 ? 0 : 1)}%` }}
                 >
-                  <p className="text-xl font-black">{band.minimum}–{band.maximum}</p>
+                  <p className="whitespace-nowrap text-xl font-black">{band.minimum}–{band.maximum}</p>
                   <p className="mt-1 text-xs font-bold leading-5 text-slate-200">{band.label}</p>
                 </div>
               ))}
