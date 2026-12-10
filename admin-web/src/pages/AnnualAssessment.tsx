@@ -132,35 +132,80 @@ export default function AnnualAssessment() {
         </article>
       </section>
 
-      <section className="grid gap-6 rounded-3xl border border-slate-200 bg-white p-7 shadow-lg lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
-        <div className="flex justify-center">
-          <div
-            aria-label="Assessment dimension weights"
-            className="relative grid h-72 w-72 place-items-center rounded-full shadow-xl"
-            style={{ background: "conic-gradient(#1d4ed8 0 25%, #0891b2 25% 40%, #7c3aed 40% 60%, #059669 60% 80%, #d97706 80% 100%)" }}
-          >
-            <div className="grid h-44 w-44 place-items-center rounded-full border border-white/70 bg-white text-center shadow-inner">
-              <div>
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-indigo-600">2026</p>
-                <p className="mt-1 text-xl font-black leading-tight text-slate-950">Enterprise<br />Assessment</p>
-                <p className="mt-2 text-xs font-bold text-slate-500">Five dimensions</p>
-              </div>
-            </div>
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-b from-slate-50 to-indigo-50/70 p-5 shadow-lg sm:p-7">
+        <div className="text-center">
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-indigo-600">Enterprise assessment tree</p>
+          <h2 className="mt-2 text-2xl font-black text-slate-950">One foundation. Five connected dimensions.</h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-600">Branch thickness reflects each dimension's share of the overall assessment. Scores and findings will flow into one enterprise-level result.</p>
+        </div>
+
+        <div className="relative mx-auto mt-8 hidden h-[720px] max-w-6xl lg:block">
+          <svg aria-hidden="true" className="absolute inset-0 h-full w-full" preserveAspectRatio="none" viewBox="0 0 1000 720">
+            <defs>
+              <linearGradient id="assessmentTrunk" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stopColor="#64748b" />
+                <stop offset="100%" stopColor="#312e81" />
+              </linearGradient>
+            </defs>
+            <path d="M500 615 C500 545 500 485 500 410" fill="none" stroke="url(#assessmentTrunk)" strokeLinecap="round" strokeWidth="34" />
+            <path d="M500 480 C435 390 290 305 165 210" fill="none" stroke={assessmentColors[0]} strokeLinecap="round" strokeWidth="19" />
+            <path d="M500 435 C475 330 430 215 390 145" fill="none" stroke={assessmentColors[1]} strokeLinecap="round" strokeWidth="12" />
+            <path d="M500 415 C530 310 575 215 610 145" fill="none" stroke={assessmentColors[2]} strokeLinecap="round" strokeWidth="15" />
+            <path d="M500 485 C570 405 705 325 835 215" fill="none" stroke={assessmentColors[3]} strokeLinecap="round" strokeWidth="15" />
+            <path d="M500 515 C600 490 745 470 850 430" fill="none" stroke={assessmentColors[4]} strokeLinecap="round" strokeWidth="15" />
+          </svg>
+
+          {assessment.sections.map((section, index) => {
+            const Icon = sectionIcons[index] || Sparkles;
+            const positions = ["left-[1%] top-[8%]", "left-[25%] top-0", "right-[25%] top-0", "right-[1%] top-[9%]", "right-[1%] top-[50%]"];
+            const widths = ["w-[29%]", "w-[24%]", "w-[24%]", "w-[29%]", "w-[29%]"];
+            return (
+              <article className={`absolute z-10 rounded-2xl border bg-white/95 p-5 shadow-xl backdrop-blur ${positions[index]} ${widths[index]}`} key={section.id} style={{ borderColor: `${assessmentColors[index]}55` }}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid h-10 w-10 place-items-center rounded-xl text-white shadow-md" style={{ backgroundColor: assessmentColors[index] }}><Icon className="h-5 w-5" /></div>
+                  <span className="rounded-full px-3 py-1 text-sm font-black text-white" style={{ backgroundColor: assessmentColors[index] }}>{section.weight}%</span>
+                </div>
+                <h3 className="mt-4 text-base font-black text-slate-950">{section.title}</h3>
+                <p className="mt-2 text-xs font-black uppercase tracking-wide text-slate-400">2026 score · Pending</p>
+                <p className="mt-3 text-sm leading-5 text-slate-600">{section.criteria.slice(0, 2).join(" · ")}</p>
+              </article>
+            );
+          })}
+
+          <div className="absolute bottom-[125px] left-1/2 z-20 w-60 -translate-x-1/2 rounded-3xl border-4 border-white bg-slate-950 px-5 py-5 text-center text-white shadow-2xl">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 overall score</p>
+            <p className="mt-2 text-3xl font-black">Pending</p>
+            <p className="mt-2 text-xs font-bold text-slate-300">Royal Standard: {assessment.royalStandard}</p>
+          </div>
+          <div className="absolute bottom-0 left-1/2 z-20 w-[48%] -translate-x-1/2 rounded-[2rem] border border-indigo-200 bg-white px-8 py-6 text-center shadow-xl">
+            <p className="text-[11px] font-black uppercase tracking-[0.18em] text-indigo-600">Assessment foundation</p>
+            <h3 className="mt-2 text-xl font-black text-slate-950">Enterprise Human Capital &amp; Safety Assessment</h3>
+            <p className="mt-2 text-sm leading-5 text-slate-600">Integrated evaluation of workforce health, organizational readiness, safety performance, and operating effectiveness.</p>
           </div>
         </div>
-        <div>
-          <p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-600">Assessment weighting</p>
-          <h2 className="mt-2 text-2xl font-black text-slate-950">One enterprise view, five management lenses</h2>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {assessment.sections.map((section, index) => (
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 px-4 py-3" key={section.id}>
-                <div className="flex items-center gap-3">
-                  <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: assessmentColors[index] }} />
-                  <span className="text-sm font-bold text-slate-700">{section.title}</span>
+
+        <div className="mt-7 space-y-4 lg:hidden">
+          <div className="rounded-2xl bg-slate-950 p-5 text-center text-white shadow-lg">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 overall score</p>
+            <p className="mt-2 text-3xl font-black">Pending</p>
+            <p className="mt-1 text-xs font-bold text-slate-300">Royal Standard: {assessment.royalStandard}</p>
+          </div>
+          {assessment.sections.map((section, index) => {
+            const Icon = sectionIcons[index] || Sparkles;
+            return (
+              <article className="rounded-2xl border bg-white p-5 shadow-sm" key={section.id} style={{ borderLeftColor: assessmentColors[index], borderLeftWidth: `${Math.max(6, section.weight - 8)}px` }}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3"><Icon className="h-5 w-5" style={{ color: assessmentColors[index] }} /><h3 className="text-sm font-black text-slate-950">{section.title}</h3></div>
+                  <span className="text-sm font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</span>
                 </div>
-                <span className="text-sm font-black text-slate-950">{section.weight}%</span>
-              </div>
-            ))}
+                <p className="mt-3 text-xs font-black uppercase tracking-wide text-slate-400">2026 score · Pending</p>
+                <p className="mt-2 text-sm leading-5 text-slate-600">{section.criteria.slice(0, 2).join(" · ")}</p>
+              </article>
+            );
+          })}
+          <div className="rounded-2xl border border-indigo-200 bg-white p-5 text-center shadow-sm">
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-indigo-600">Assessment foundation</p>
+            <h3 className="mt-2 text-lg font-black text-slate-950">Enterprise Human Capital &amp; Safety Assessment</h3>
           </div>
         </div>
       </section>
