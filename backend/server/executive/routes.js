@@ -408,28 +408,50 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         const location = locationRow.location;
         const activeTechnicians = activeAndLeave.filter(employee =>
           canonicalTurnoverLocation(employee.Location) === location && isTechnicianTurnoverTitle(employee['Job Title'])
-        ).length;
-        const terminatedTechnicians = technicianEvents.filter(event => event.location === location).length;
-        const denominator = activeTechnicians + terminatedTechnicians;
+        ).map(employee => ({
+          name: employeeName(employee), jobTitle: clean(employee['Job Title']), location,
+          status: clean(employee['Position Status']) || 'Active', hireDate: employeeHireDate(employee),
+          terminationDate: '', terminationType: '',
+        }));
+        const terminatedTechnicians = technicianEvents.filter(event => event.location === location);
+        const denominator = activeTechnicians.length + terminatedTechnicians.length;
         return {
           location,
           denominator,
-          terminations: terminatedTechnicians,
-          turnoverRate: turnoverRate(terminatedTechnicians, denominator),
+          terminations: terminatedTechnicians.length,
+          turnoverRate: turnoverRate(terminatedTechnicians.length, denominator),
+          members: [
+            ...activeTechnicians,
+            ...terminatedTechnicians.map(event => ({
+              name: event.name, jobTitle: event.jobTitle, location, status: 'Terminated',
+              hireDate: event.hireDate, terminationDate: event.terminationDate, terminationType: event.type,
+            })),
+          ],
         };
       });
       const apprenticeInternTechnicianLocations = locations.map((locationRow) => {
         const location = locationRow.location;
         const activeTechnicians = activeAndLeave.filter(employee =>
           canonicalTurnoverLocation(employee.Location) === location && isApprenticeInternTechnicianTitle(employee['Job Title'])
-        ).length;
-        const terminatedTechnicians = apprenticeInternTechnicianEvents.filter(event => event.location === location).length;
-        const denominator = activeTechnicians + terminatedTechnicians;
+        ).map(employee => ({
+          name: employeeName(employee), jobTitle: clean(employee['Job Title']), location,
+          status: clean(employee['Position Status']) || 'Active', hireDate: employeeHireDate(employee),
+          terminationDate: '', terminationType: '',
+        }));
+        const terminatedTechnicians = apprenticeInternTechnicianEvents.filter(event => event.location === location);
+        const denominator = activeTechnicians.length + terminatedTechnicians.length;
         return {
           location,
           denominator,
-          terminations: terminatedTechnicians,
-          turnoverRate: turnoverRate(terminatedTechnicians, denominator),
+          terminations: terminatedTechnicians.length,
+          turnoverRate: turnoverRate(terminatedTechnicians.length, denominator),
+          members: [
+            ...activeTechnicians,
+            ...terminatedTechnicians.map(event => ({
+              name: event.name, jobTitle: event.jobTitle, location, status: 'Terminated',
+              hireDate: event.hireDate, terminationDate: event.terminationDate, terminationType: event.type,
+            })),
+          ],
         };
       });
       const technicianSummary = {
@@ -437,11 +459,13 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         terminations: technicianLocations.reduce((sum, row) => sum + row.terminations, 0),
       };
       technicianSummary.turnoverRate = turnoverRate(technicianSummary.terminations, technicianSummary.denominator);
+      technicianSummary.members = technicianLocations.flatMap(row => row.members);
       const apprenticeInternTechnicianSummary = {
         denominator: apprenticeInternTechnicianLocations.reduce((sum, row) => sum + row.denominator, 0),
         terminations: apprenticeInternTechnicianLocations.reduce((sum, row) => sum + row.terminations, 0),
       };
       apprenticeInternTechnicianSummary.turnoverRate = turnoverRate(apprenticeInternTechnicianSummary.terminations, apprenticeInternTechnicianSummary.denominator);
+      apprenticeInternTechnicianSummary.members = apprenticeInternTechnicianLocations.flatMap(row => row.members);
 
       const criticalEvents = datedEvents.filter(event => {
         const employee = employeeByName.get(normalize(event.name));
