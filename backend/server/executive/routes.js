@@ -577,6 +577,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
             understaffedDieselShops: 18.1,
             truckDealerExperiencedTechnician: 19,
             truckDealerAllTechnicians: 28,
+            apprenticeTrainee: 34,
           },
           assessment: technicianSummary.turnoverRate <= 16.5 ? 'Strong' : technicianSummary.turnoverRate <= 20 ? 'Favorable' : technicianSummary.turnoverRate <= 25 ? 'Moderate Retention Concern' : technicianSummary.turnoverRate <= 28 ? 'Near Truck-Dealer Benchmark' : 'Improvement Needed',
         },

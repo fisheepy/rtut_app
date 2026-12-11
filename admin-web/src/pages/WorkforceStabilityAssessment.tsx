@@ -145,6 +145,7 @@ type Analysis = {
       understaffedDieselShops: number;
       truckDealerExperiencedTechnician: number;
       truckDealerAllTechnicians: number;
+      apprenticeTrainee: number;
     };
     assessment: string;
   };
@@ -1074,6 +1075,13 @@ export default function WorkforceStabilityAssessment() {
               <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-800">{analysis.technicianRetention.apprenticeInternInvoluntary} involuntary</span>
             </div>
             <p className="mt-2 text-sm leading-6 text-amber-900">{analysis.technicianRetention.apprenticeInternTerminations} departures in an employee base of {analysis.technicianRetention.apprenticeInternDenominator}. The small sample is monitored separately and does not directly determine the Technician Retention score.</p>
+            <div className="mt-4 rounded-xl border border-amber-300 bg-white p-4">
+              <div className="flex items-end justify-between gap-3">
+                <div><p className="text-xs font-black uppercase tracking-wide text-amber-700">Apprentice / Trainee benchmark</p><p className="mt-1 text-2xl font-black text-amber-950">{analysis.technicianRetention.benchmark.apprenticeTrainee.toFixed(1)}%</p></div>
+                <p className="text-right text-sm font-black text-rose-700">Royal is {(analysis.technicianRetention.apprenticeInternTurnoverRate - analysis.technicianRetention.benchmark.apprenticeTrainee).toFixed(1)} points higher</p>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-slate-600">Closest published dealership comparison: C-Tech / Apprentice / Trainee annualized turnover. Directional because Royal’s employee base is eight.</p>
+            </div>
           </div>
           <div className="overflow-hidden rounded-2xl border border-cyan-100 bg-white">
             <div className="bg-cyan-950 px-5 py-3 text-sm font-black text-white">Technician Retention Scoring Standard</div>
@@ -1082,7 +1090,7 @@ export default function WorkforceStabilityAssessment() {
             ].map(([range, score]) => <div className="grid grid-cols-2 px-5 py-3" key={range}><span className="font-bold text-slate-700">{range}</span><span className="text-right font-black text-cyan-950">{score}</span></div>)}</div>
           </div>
         </div>
-        <p className="mt-4 text-xs leading-5 text-slate-600">Sources: American Transportation Research Institute, <a className="font-bold text-cyan-800 underline" href="https://truckingresearch.org/wp-content/uploads/2025/08/ATRI-Addressing-the-Shortage-of-Qualified-Diesel-Technicians-08-2025.pdf#page=18" rel="noreferrer" target="_blank">Addressing the Shortage of Qualified Diesel Technicians</a>; American Truck Dealers, <a className="font-bold text-cyan-800 underline" href="https://www.atdworkforcestudy.com/files/2026-atd-sample-report.pdf#page=3" rel="noreferrer" target="_blank">Dealership Workforce Study sample</a>.</p>
+        <p className="mt-4 text-xs leading-5 text-slate-600">Sources: American Transportation Research Institute, <a className="font-bold text-cyan-800 underline" href="https://truckingresearch.org/wp-content/uploads/2025/08/ATRI-Addressing-the-Shortage-of-Qualified-Diesel-Technicians-08-2025.pdf#page=18" rel="noreferrer" target="_blank">Addressing the Shortage of Qualified Diesel Technicians</a>; American Truck Dealers, <a className="font-bold text-cyan-800 underline" href="https://www.atdworkforcestudy.com/files/2026-atd-sample-report.pdf#page=3" rel="noreferrer" target="_blank">Dealership Workforce Study sample</a>; Canadian Automobile Dealers Association, <a className="font-bold text-cyan-800 underline" href="https://s3-prod-canada.autonews.com/2024-09/2024%20CADA%20National%20Workforce%20Study%20%28English%29.pdf#page=26" rel="noreferrer" target="_blank">2024 National Workforce Study</a>.</p>
       </section>
 
       <section>
