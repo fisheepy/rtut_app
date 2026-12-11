@@ -18,6 +18,12 @@ const {
   validateTopicInput,
 } = require('./monthlyCatalog');
 
+const normalizeName = (value) => String(value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const EXCLUDED_TRAINING_EMPLOYEES = new Set(['yang yang']);
+const isExcludedTrainingEmployee = (employee) => EXCLUDED_TRAINING_EMPLOYEES.has(normalizeName(
+  [employee?.['First Name'], employee?.['Last Name']].filter(Boolean).join(' '),
+));
+
 function createTrainingRouter({ uri, databaseName, requireTrainingSession }) {
   const router = express.Router();
   const createClient = () => new MongoClient(uri, {
@@ -29,7 +35,8 @@ function createTrainingRouter({ uri, databaseName, requireTrainingSession }) {
   });
 
   async function reconcileMonthlyTopicAssignments(db, topic, adminEmail) {
-    const employees = await db.collection('employees').find({}).toArray();
+    const employees = (await db.collection('employees').find({}).toArray())
+      .filter((employee) => !isExcludedTrainingEmployee(employee));
     const monthlyTopics = await getMonthlyTopics(db);
     const employeeIds = employees.map((employee) => String(employee._id));
     const existingRecords = employeeIds.length
@@ -116,7 +123,7 @@ function createTrainingRouter({ uri, databaseName, requireTrainingSession }) {
       const orientationLibraries = await getOrientationLibraries(db);
       const monthlyTopics = await getMonthlyTopics(db);
       const dashboardSettings = await db.collection('training_dashboard_settings').findOne({ _id: 'monthly-training-year-visibility' });
-      const employees = await db.collection('employees').find({}).project({
+      const employees = (await db.collection('employees').find({}).project({
         'First Name': 1,
         'Last Name': 1,
         Email: 1,
@@ -137,7 +144,7 @@ function createTrainingRouter({ uri, databaseName, requireTrainingSession }) {
         'Account Active': 1,
         'Position Status': 1,
         'Worker Category': 1,
-      }).toArray();
+      }).toArray()).filter((employee) => !isExcludedTrainingEmployee(employee));
 
       const employeeIds = employees.map((employee) => String(employee._id));
       const trainingRecords = employeeIds.length
