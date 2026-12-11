@@ -136,6 +136,21 @@ const PARTS_SERVICE_EXCLUDED_TITLES = new Set([
   'outside parts sales', 'outside parts sales manager', 'equipment sales', 'equipment design consultant',
   'trailer sales', 'trailer sales manager', 'trailer equipment sales', 'vp of trailers', 'general manager',
 ]);
+const TECHNICIAN_TURNOVER_TITLES = new Set([
+  'sr upfit specialist',
+  'trailer mechanic technician',
+  'truck upfit specialist',
+  'van upfitter',
+]);
+const isApprenticeInternTechnicianTitle = title => {
+  const key = normalize(title);
+  return key.includes('technician') && (key.includes('apprentice') || key.includes('intern'));
+};
+const isTechnicianTurnoverTitle = title => {
+  const key = normalize(title);
+  if (isApprenticeInternTechnicianTitle(key)) return false;
+  return TECHNICIAN_TURNOVER_TITLES.has(key);
+};
 const defaultPartsServiceClassification = title => {
   const key = normalize(title);
   if (!key) return 'review';
@@ -387,6 +402,46 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const early90Share = measurableTerminations.length ? Math.round(early90.length / measurableTerminations.length * 1000) / 10 : 0;
       const early365Share = measurableTerminations.length ? Math.round(early365.length / measurableTerminations.length * 1000) / 10 : 0;
       const highTurnoverLocations = locations.filter(row => row.totalRate > 20);
+      const technicianEvents = datedEvents.filter(event => isTechnicianTurnoverTitle(event.jobTitle));
+      const apprenticeInternTechnicianEvents = datedEvents.filter(event => isApprenticeInternTechnicianTitle(event.jobTitle));
+      const technicianLocations = locations.map((locationRow) => {
+        const location = locationRow.location;
+        const activeTechnicians = activeAndLeave.filter(employee =>
+          canonicalTurnoverLocation(employee.Location) === location && isTechnicianTurnoverTitle(employee['Job Title'])
+        ).length;
+        const terminatedTechnicians = technicianEvents.filter(event => event.location === location).length;
+        const denominator = activeTechnicians + terminatedTechnicians;
+        return {
+          location,
+          denominator,
+          terminations: terminatedTechnicians,
+          turnoverRate: turnoverRate(terminatedTechnicians, denominator),
+        };
+      });
+      const apprenticeInternTechnicianLocations = locations.map((locationRow) => {
+        const location = locationRow.location;
+        const activeTechnicians = activeAndLeave.filter(employee =>
+          canonicalTurnoverLocation(employee.Location) === location && isApprenticeInternTechnicianTitle(employee['Job Title'])
+        ).length;
+        const terminatedTechnicians = apprenticeInternTechnicianEvents.filter(event => event.location === location).length;
+        const denominator = activeTechnicians + terminatedTechnicians;
+        return {
+          location,
+          denominator,
+          terminations: terminatedTechnicians,
+          turnoverRate: turnoverRate(terminatedTechnicians, denominator),
+        };
+      });
+      const technicianSummary = {
+        denominator: technicianLocations.reduce((sum, row) => sum + row.denominator, 0),
+        terminations: technicianLocations.reduce((sum, row) => sum + row.terminations, 0),
+      };
+      technicianSummary.turnoverRate = turnoverRate(technicianSummary.terminations, technicianSummary.denominator);
+      const apprenticeInternTechnicianSummary = {
+        denominator: apprenticeInternTechnicianLocations.reduce((sum, row) => sum + row.denominator, 0),
+        terminations: apprenticeInternTechnicianLocations.reduce((sum, row) => sum + row.terminations, 0),
+      };
+      apprenticeInternTechnicianSummary.turnoverRate = turnoverRate(apprenticeInternTechnicianSummary.terminations, apprenticeInternTechnicianSummary.denominator);
 
       const criticalEvents = datedEvents.filter(event => {
         const employee = employeeByName.get(normalize(event.name));
@@ -452,7 +507,16 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           methodology: 'Themes are coded from written responses. One response may appear in more than one theme. Results are directional because the survey covers only part of the voluntary-termination population.',
         },
         earlyTurnover: { measurableTerminations: measurableTerminations.length, incompleteRecords: incompleteTenureRecords, tenureDistribution, within90Days: early90.length, within90DaysShare: early90Share, withinOneYear: early365.length, withinOneYearShare: early365Share, employeesWithin90Days: early90, employeesWithinOneYear: early365 },
-        locationStability: { threshold: 20, highTurnoverLocations },
+        locationStability: {
+          threshold: 20,
+          highTurnoverLocations,
+          technicianDefinition: 'Trailer Mechanic / Technician, Truck Upfit Specialist, Sr. Upfit Specialist, and Van Upfitter. Apprentice and intern technicians are excluded from this group.',
+          technicianSummary,
+          technicianLocations,
+          apprenticeInternTechnicianDefinition: 'Technician job titles containing Apprentice or Intern.',
+          apprenticeInternTechnicianSummary,
+          apprenticeInternTechnicianLocations,
+        },
         criticalPositions: { definition: 'Manager and above, identified by managed direct reports or management-level title evidence.', totalDepartures: criticalEvents.length, openAtYearEnd: openCriticalRoles, averageVacancyDays, events: criticalEvents },
         componentScores: [
           { id: 'total-turnover', label: 'Total Turnover', weight: 30, score: componentScores.totalTurnover, value: `${summary.totalRate.toFixed(1)}%`, note: `${summary.total} valid turnover events in an employee base of ${summary.denominator}.`, scoringRule: '≤15%=100; >15–17%=95; >17–20%=90; >20–23%=85; >23–25%=80; >25–30%=70; >30%=55', detailTarget: 'total-turnover-detail' },

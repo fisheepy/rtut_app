@@ -91,6 +91,30 @@ type Analysis = {
   locationStability: {
     threshold: number;
     highTurnoverLocations: LocationRow[];
+    technicianDefinition: string;
+    technicianSummary: {
+      denominator: number;
+      terminations: number;
+      turnoverRate: number;
+    };
+    technicianLocations: Array<{
+      location: string;
+      denominator: number;
+      terminations: number;
+      turnoverRate: number;
+    }>;
+    apprenticeInternTechnicianDefinition: string;
+    apprenticeInternTechnicianSummary: {
+      denominator: number;
+      terminations: number;
+      turnoverRate: number;
+    };
+    apprenticeInternTechnicianLocations: Array<{
+      location: string;
+      denominator: number;
+      terminations: number;
+      turnoverRate: number;
+    }>;
   };
   criticalPositions: {
     definition: string;
@@ -826,6 +850,9 @@ export default function WorkforceStabilityAssessment() {
             Above {analysis.locationStability.threshold}% is flagged for review
           </p>
         </div>
+        <p className="mt-2 text-sm leading-6 text-slate-600">
+          Technician turnover includes {analysis.locationStability.technicianDefinition} Apprentice / Intern Technician is shown separately. Rate = terminations ÷ the corresponding employee base.
+        </p>
         <div className="mt-5 overflow-x-auto">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-slate-950 text-white">
@@ -837,6 +864,8 @@ export default function WorkforceStabilityAssessment() {
                   "Turnover Rate",
                   "Voluntary",
                   "Involuntary",
+                  "Technician / Upfitter Turnover",
+                  "Apprentice / Intern Technician",
                   "Assessment",
                 ].map((label) => (
                   <th className="px-4 py-3 font-black" key={label}>
@@ -880,12 +909,25 @@ export default function WorkforceStabilityAssessment() {
                   </button>
                 </td>
                 <td className="px-4 py-4">
+                  <span className="font-black text-indigo-950">
+                    {analysis.locationStability.technicianSummary.turnoverRate.toFixed(1)}% ({analysis.locationStability.technicianSummary.terminations}/{analysis.locationStability.technicianSummary.denominator})
+                  </span>
+                </td>
+                <td className="px-4 py-4">
+                  <span className="font-black text-indigo-950">
+                    {analysis.locationStability.apprenticeInternTechnicianSummary.turnoverRate.toFixed(1)}% ({analysis.locationStability.apprenticeInternTechnicianSummary.terminations}/{analysis.locationStability.apprenticeInternTechnicianSummary.denominator})
+                  </span>
+                </td>
+                <td className="px-4 py-4">
                   <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-black text-blue-800">
                     Company result
                   </span>
                 </td>
               </tr>
-              {analysis.locations.map((row) => (
+              {analysis.locations.map((row) => {
+                const technicianRow = analysis.locationStability.technicianLocations.find((item) => item.location === row.location);
+                const apprenticeInternRow = analysis.locationStability.apprenticeInternTechnicianLocations.find((item) => item.location === row.location);
+                return (
                 <tr className="border-b border-slate-100" key={row.location}>
                   <td className="px-4 py-3 font-black text-slate-950">
                     {row.location}
@@ -920,6 +962,24 @@ export default function WorkforceStabilityAssessment() {
                     </button>
                   </td>
                   <td className="px-4 py-3">
+                    {technicianRow?.denominator ? (
+                      <span className="font-black text-slate-900">
+                        {technicianRow.turnoverRate.toFixed(1)}% ({technicianRow.terminations}/{technicianRow.denominator})
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    {apprenticeInternRow?.denominator ? (
+                      <span className="font-black text-slate-900">
+                        {apprenticeInternRow.turnoverRate.toFixed(1)}% ({apprenticeInternRow.terminations}/{apprenticeInternRow.denominator})
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
                     {row.totalRate > analysis.locationStability.threshold ? (
                       <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-800">
                         Review concentration
@@ -931,7 +991,8 @@ export default function WorkforceStabilityAssessment() {
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
