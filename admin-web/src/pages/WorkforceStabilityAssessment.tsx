@@ -63,6 +63,7 @@ type Analysis = {
       voluntary: number;
       involuntary: number;
       percentage: number;
+      events: TurnoverEvent[];
     }>;
     within90Days: number;
     within90DaysShare: number;
@@ -160,6 +161,19 @@ export default function WorkforceStabilityAssessment() {
     );
     setTurnoverDetail({
       title: `${location || "Royal Total"} · ${type} Terminations`,
+      events,
+    });
+  };
+
+  const showTenureEmployees = (
+    band: Analysis["earlyTurnover"]["tenureDistribution"][number],
+    type?: "Voluntary" | "Involuntary",
+  ) => {
+    const events = type
+      ? band.events.filter((event) => event.type === type)
+      : band.events;
+    setTurnoverDetail({
+      title: `${band.label} · ${type || "All"} Terminations`,
       events,
     });
   };
@@ -568,9 +582,31 @@ export default function WorkforceStabilityAssessment() {
                     {band.involuntary > 0 ? band.involuntary : ""}
                   </div>
                 </div>
-                <p className="text-sm font-bold text-slate-700 md:text-right">
-                  {band.total} total ({band.percentage.toFixed(1)}%) · {band.voluntary} voluntary · {band.involuntary} involuntary
-                </p>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm font-bold md:justify-end">
+                  <button
+                    className="text-indigo-700 underline decoration-indigo-300 underline-offset-4 hover:text-indigo-950"
+                    onClick={() => showTenureEmployees(band)}
+                    type="button"
+                  >
+                    {band.total} total ({band.percentage.toFixed(1)}%)
+                  </button>
+                  <button
+                    className="text-emerald-700 underline decoration-emerald-300 underline-offset-4 hover:text-emerald-950 disabled:cursor-default disabled:text-slate-400 disabled:no-underline"
+                    disabled={!band.voluntary}
+                    onClick={() => showTenureEmployees(band, "Voluntary")}
+                    type="button"
+                  >
+                    {band.voluntary} voluntary
+                  </button>
+                  <button
+                    className="text-rose-700 underline decoration-rose-300 underline-offset-4 hover:text-rose-950 disabled:cursor-default disabled:text-slate-400 disabled:no-underline"
+                    disabled={!band.involuntary}
+                    onClick={() => showTenureEmployees(band, "Involuntary")}
+                    type="button"
+                  >
+                    {band.involuntary} involuntary
+                  </button>
+                </div>
               </div>
             );
           })}

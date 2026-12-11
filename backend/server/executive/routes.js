@@ -380,6 +380,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           total: events.length,
           voluntary,
           involuntary,
+          events,
           percentage: measurableTerminations.length ? Math.round(events.length / measurableTerminations.length * 1000) / 10 : 0,
         };
       });
