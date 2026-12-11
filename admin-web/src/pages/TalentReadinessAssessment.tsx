@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 const components = [
   { number: "1", title: "Training Completion Rate", weight: 25, score: 90, result: "90.2% company completion", detailId: "training-completion-detail", icon: GraduationCap, color: "#2563eb", question: "Are employees completing the training assigned to them?", measures: ["Company completion rate", "Completion rate by location", "Assigned versus completed training", "Locations requiring follow-up"] },
-  { number: "2", title: "Workforce Age Distribution", weight: 30, score: null, result: "205 employees reviewed", detailId: "workforce-age-detail", icon: UsersRound, color: "#7c3aed", question: "Does Royal have a sustainable age mix and a plan to transfer knowledge in critical roles?", measures: ["Company age distribution", "Median workforce age", "Employees age 60 and older", "Critical-role aging exposure"] },
+  { number: "2", title: "Workforce Age Distribution", weight: 30, score: 80, result: "Median age 45 · 15.1% age 60+", detailId: "workforce-age-detail", icon: UsersRound, color: "#7c3aed", question: "Does Royal have a sustainable age mix and a plan to transfer knowledge in critical roles?", measures: ["Company age distribution", "Median workforce age", "Employees age 60 and older", "Critical-role aging exposure"] },
   { number: "3", title: "Management & Technical Bench Strength", weight: 25, score: null, result: "Pending review", detailId: "bench-strength-detail", icon: Network, color: "#059669", question: "Does Royal have the next level of management and technical capability ready?", measures: ["Management coverage", "Experienced technician capacity", "Apprentice-to-technician pipeline", "Single-person dependency risk"] },
   { number: "4", title: "Internal Development & Mobility", weight: 20, score: null, result: "Pending review", detailId: "internal-development-detail", icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
 ];
@@ -180,6 +180,20 @@ export default function TalentReadinessAssessment() {
             <div className="rounded-2xl border border-slate-200 p-5"><div className="flex items-center gap-3"><UsersRound className="h-5 w-5 text-indigo-600" /><p className="text-sm font-black text-slate-900">Median workforce age</p></div><p className="mt-4 text-3xl font-black text-slate-950">45</p><p className="mt-1 text-xs font-semibold text-slate-500">Company median</p></div>
             <div className="rounded-2xl border border-slate-200 p-5"><div className="flex items-center gap-3"><BriefcaseBusiness className="h-5 w-5 text-indigo-600" /><p className="text-sm font-black text-slate-900">Workforce age 60+</p></div><p className="mt-4 text-3xl font-black text-slate-950">31</p><p className="mt-1 text-xs font-semibold text-slate-500">15.1% of employees</p></div>
             <div className="rounded-2xl border border-slate-200 p-5"><div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-indigo-600" /><p className="text-sm font-black text-slate-900">Critical-role employees age 60+</p></div><p className="mt-4 text-3xl font-black text-slate-950">13</p><p className="mt-1 text-xs font-semibold text-slate-500">Management, corporate, or high-skill roles</p></div>
+          </div>
+          <div className="mt-6 rounded-2xl border border-violet-200 bg-violet-50 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><p className="text-xs font-black uppercase tracking-[0.14em] text-violet-700">Workforce age distribution score</p><h3 className="mt-1 text-xl font-black text-violet-950">80 / 100 · Meets Royal Standard</h3></div>
+              <p className="text-sm font-bold text-violet-900">Balanced workforce profile with continuity planning needed</p>
+            </div>
+            <div className="mt-4 grid gap-2 text-xs font-bold text-slate-700 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="rounded-lg bg-white px-3 py-2">95–100 · Strong balance and documented coverage</div>
+              <div className="rounded-lg bg-white px-3 py-2">85–94 · Balanced with limited exposure</div>
+              <div className="rounded-lg border-2 border-violet-500 bg-white px-3 py-2 text-violet-900">75–84 · Meets standard; planning needed</div>
+              <div className="rounded-lg bg-white px-3 py-2">60–74 · Material continuity exposure</div>
+              <div className="rounded-lg bg-white px-3 py-2">Below 60 · Priority attention</div>
+            </div>
+            <p className="mt-4 text-sm leading-6 text-violet-950">Royal has a broad age distribution and a median age of 45. The score reflects a generally sustainable workforce profile, while recognizing that 13 employees age 60 or older hold management, corporate-level, or high-skill technical roles. Documented knowledge-transfer and backup plans could raise the score in a future assessment.</p>
           </div>
           <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200">
             <div className="bg-slate-100 px-5 py-4"><h3 className="text-base font-black text-slate-950">Critical-role employees age 60 and older</h3><p className="mt-1 text-xs leading-5 text-slate-600">Management, corporate-level, and high-skill technical positions are included. This is a workforce-planning view, not a retirement assumption.</p></div>
