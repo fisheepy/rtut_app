@@ -53,6 +53,22 @@ type Analysis = {
   locations: LocationRow[];
   turnoverEvents: TurnoverEvent[];
   unclassified: string[];
+  voluntarySurvey: {
+    asOf: string;
+    responses: number;
+    eligibleVoluntaryDepartures: number;
+    responseRate: number;
+    wouldRejoin: number;
+    managementCommunicationConcerns: number;
+    payBenefitConcerns: number;
+    roleCareerWorkloadConcerns: number;
+    trainingGenerallySufficient: number;
+    grandRapidsResponses: number;
+    grandRapidsManagementConcerns: number;
+    longTenuredResponses: number;
+    longTenuredManagementConcerns: number;
+    methodology: string;
+  };
   earlyTurnover: {
     measurableTerminations: number;
     incompleteRecords: TurnoverEvent[];
@@ -549,6 +565,10 @@ export default function WorkforceStabilityAssessment() {
         </article>
       </section>
 
+      <div
+        className="scroll-mt-6 flex flex-col-reverse gap-7"
+        id="early-turnover-detail"
+      >
       <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -584,6 +604,75 @@ export default function WorkforceStabilityAssessment() {
             </div>
           </div>
         )}
+        <div className="mt-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.14em] text-indigo-700">
+                2026 Voluntary Termination Survey
+              </p>
+              <h3 className="mt-1 text-xl font-black text-indigo-950">
+                Survey findings connected to the turnover profile
+              </h3>
+            </div>
+            <p className="text-xs font-bold text-indigo-700">
+              As of {dateLabel(analysis.voluntarySurvey.asOf)}
+            </p>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="rounded-xl bg-white p-4 text-center">
+              <p className="text-3xl font-black text-indigo-950">{analysis.voluntarySurvey.responseRate.toFixed(1)}%</p>
+              <p className="mt-1 text-xs font-bold text-slate-600">
+                Survey coverage ({analysis.voluntarySurvey.responses} of {analysis.voluntarySurvey.eligibleVoluntaryDepartures} voluntary exits)
+              </p>
+            </div>
+            <div className="rounded-xl bg-white p-4 text-center">
+              <p className="text-3xl font-black text-emerald-700">
+                {(analysis.voluntarySurvey.wouldRejoin / analysis.voluntarySurvey.responses * 100).toFixed(1)}%
+              </p>
+              <p className="mt-1 text-xs font-bold text-slate-600">
+                Would consider rejoining ({analysis.voluntarySurvey.wouldRejoin} of {analysis.voluntarySurvey.responses})
+              </p>
+            </div>
+            <div className="rounded-xl bg-white p-4 text-center">
+              <p className="text-3xl font-black text-emerald-700">
+                {analysis.voluntarySurvey.trainingGenerallySufficient} of {analysis.voluntarySurvey.responses}
+              </p>
+              <p className="mt-1 text-xs font-bold text-slate-600">Training was generally sufficient</p>
+            </div>
+          </div>
+          <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+            <div className="overflow-hidden rounded-xl border border-indigo-100 bg-white">
+              <div className="bg-indigo-950 px-4 py-3 text-xs font-black uppercase tracking-wide text-white">
+                Coded concern themes
+              </div>
+              {[
+                ["Pay or benefits", analysis.voluntarySurvey.payBenefitConcerns],
+                ["Management, communication, or culture", analysis.voluntarySurvey.managementCommunicationConcerns],
+                ["Role fit, career path, or workload", analysis.voluntarySurvey.roleCareerWorkloadConcerns],
+              ].map(([label, value]) => (
+                <div className="flex items-center justify-between border-b border-indigo-50 px-4 py-3 last:border-0" key={String(label)}>
+                  <span className="text-sm font-bold text-slate-700">{label}</span>
+                  <span className="font-black text-indigo-900">{value} of {analysis.voluntarySurvey.responses}</span>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-3">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <p className="font-black text-amber-950">Grand Rapids concentration</p>
+                <p className="mt-1 text-sm leading-6 text-amber-900">
+                  Grand Rapids supplied {analysis.voluntarySurvey.grandRapidsResponses} of {analysis.voluntarySurvey.responses} responses and {analysis.voluntarySurvey.grandRapidsManagementConcerns} of the {analysis.voluntarySurvey.managementCommunicationConcerns} management, communication, or culture concerns.
+                </p>
+              </div>
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-4">
+                <p className="font-black text-rose-950">Long-tenured survey signal</p>
+                <p className="mt-1 text-sm leading-6 text-rose-900">
+                  {analysis.voluntarySurvey.longTenuredResponses} survey respondents had more than three years of service. {analysis.voluntarySurvey.longTenuredManagementConcerns} raised management, communication, or culture concerns. This is directional because only part of the long-tenured exit group completed the survey.
+                </p>
+              </div>
+            </div>
+          </div>
+          <p className="mt-4 text-xs leading-5 text-indigo-800">{analysis.voluntarySurvey.methodology}</p>
+        </div>
         <div className="mt-6 space-y-5">
           {analysis.earlyTurnover.tenureDistribution.map((band) => {
             const denominator = analysis.earlyTurnover.measurableTerminations || 1;
@@ -639,7 +728,6 @@ export default function WorkforceStabilityAssessment() {
 
       <article
         className="scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
-        id="early-turnover-detail"
       >
         <p className="text-xs font-black uppercase tracking-[0.15em] text-amber-600">
           3 · Early Turnover · 20% Weight
@@ -728,6 +816,7 @@ export default function WorkforceStabilityAssessment() {
           </div>
         </div>
       </article>
+      </div>
 
       <section
         className="scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
