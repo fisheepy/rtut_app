@@ -639,27 +639,45 @@ export default function WorkforceStabilityAssessment() {
             ))}
           </div>
         )}
-        <div className="mt-5 max-h-[430px] overflow-auto">
-          <table className="min-w-full text-left text-sm">
-            <thead className="sticky top-0 bg-slate-100">
-              <tr>
-                {["Employee", "Location", "Hire Date", "Termination Date", "Tenure"].map((label) => (
-                  <th className="px-3 py-2 font-black" key={label}>{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {analysis.earlyTurnover.employeesWithinOneYear.map((item) => (
-                <tr className="border-b border-slate-100" key={`${item.name}-${item.terminationDate}`}>
-                  <td className="px-3 py-2 font-bold">{item.name}</td>
-                  <td className="px-3 py-2">{item.location}</td>
-                  <td className="px-3 py-2">{dateLabel(item.hireDate)}</td>
-                  <td className="px-3 py-2">{dateLabel(item.terminationDate)}</td>
-                  <td className="px-3 py-2">{item.tenureDays} days</td>
-                </tr>
+        <div className="mt-6 grid gap-5 lg:grid-cols-[1fr_1.15fr]">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
+            <p className="text-xs font-black uppercase tracking-wide text-amber-700">
+              2026 current result
+            </p>
+            <p className="mt-3 text-5xl font-black text-amber-950">
+              {analysis.earlyTurnover.withinOneYearShare.toFixed(1)}%
+            </p>
+            <p className="mt-2 text-sm font-bold text-amber-900">
+              {analysis.earlyTurnover.withinOneYear} first-year exits ÷ {analysis.earlyTurnover.measurableTerminations} measurable turnover records
+            </p>
+            <div className={`mt-5 inline-flex rounded-2xl border px-5 py-3 ${scoreStyle(analysis.componentScores[2].score)}`}>
+              <span className="text-sm font-black uppercase">Score&nbsp;</span>
+              <span className="text-2xl font-black">{analysis.componentScores[2].score} / 100</span>
+            </div>
+            <p className="mt-5 text-sm leading-6 text-slate-700">
+              The measure is the percentage of all measurable 2026 turnover records whose employment ended within one year of the applicable hire or rehire date.
+            </p>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-amber-200 bg-white">
+            <div className="bg-amber-950 px-6 py-4 text-sm font-black uppercase tracking-[0.12em] text-white">
+              Early Turnover Scoring Standard
+            </div>
+            <div className="divide-y divide-amber-100 text-base">
+              {[
+                ["≤15%", "100 · Exceptional"],
+                [">15%–25%", "90 · Strong"],
+                [">25%–35%", "80 · Meets Standard"],
+                [">35%–45%", "70 · Improvement Needed"],
+                [">45%–55%", "60 · Elevated Concern"],
+                [">55%", "45 · Priority Attention"],
+              ].map(([range, score]) => (
+                <div className="grid grid-cols-2 items-center px-6 py-3.5" key={range}>
+                  <span className="font-bold text-slate-700">{range}</span>
+                  <span className="text-right font-black text-amber-950">{score}</span>
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          </div>
         </div>
       </article>
 
