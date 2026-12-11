@@ -650,13 +650,34 @@ export default function WorkforceStabilityAssessment() {
             <p className="mt-2 text-sm font-bold text-amber-900">
               {analysis.earlyTurnover.withinOneYear} first-year exits ÷ {analysis.earlyTurnover.measurableTerminations} measurable turnover records
             </p>
+            <div className="mt-5 grid grid-cols-2 gap-3 text-center">
+              <div className="rounded-xl bg-white p-3">
+                <p className="text-2xl font-black text-amber-950">58%</p>
+                <p className="mt-1 text-[11px] font-bold text-slate-600">Automotive dealership benchmark</p>
+              </div>
+              <div className="rounded-xl bg-emerald-100 p-3">
+                <p className="text-2xl font-black text-emerald-800">
+                  {Math.max(0, 58 - analysis.earlyTurnover.withinOneYearShare).toFixed(1)} pts
+                </p>
+                <p className="mt-1 text-[11px] font-bold text-emerald-700">Below industry reference</p>
+              </div>
+            </div>
             <div className={`mt-5 inline-flex rounded-2xl border px-5 py-3 ${scoreStyle(analysis.componentScores[2].score)}`}>
               <span className="text-sm font-black uppercase">Score&nbsp;</span>
               <span className="text-2xl font-black">{analysis.componentScores[2].score} / 100</span>
             </div>
             <p className="mt-5 text-sm leading-6 text-slate-700">
               The measure is the percentage of all measurable 2026 turnover records whose employment ended within one year of the applicable hire or rehire date.
+              The industry reference reflects HR4’s 2026 automotive retail finding that 58% of turnover occurs before one year of service.
             </p>
+            <a
+              className="mt-3 inline-flex text-xs font-black text-amber-800 hover:underline"
+              href="https://hr4.ca/documents/2026_The-State-of-the-Automotive-Workforce.pdf#page=3"
+              rel="noreferrer"
+              target="_blank"
+            >
+              HR4 2026 State of the Automotive Workforce
+            </a>
           </div>
           <div className="overflow-hidden rounded-2xl border border-amber-200 bg-white">
             <div className="bg-amber-950 px-6 py-4 text-sm font-black uppercase tracking-[0.12em] text-white">
@@ -664,12 +685,13 @@ export default function WorkforceStabilityAssessment() {
             </div>
             <div className="divide-y divide-amber-100 text-base">
               {[
-                ["≤15%", "100 · Exceptional"],
-                [">15%–25%", "90 · Strong"],
-                [">25%–35%", "80 · Meets Standard"],
-                [">35%–45%", "70 · Improvement Needed"],
-                [">45%–55%", "60 · Elevated Concern"],
-                [">55%", "45 · Priority Attention"],
+                ["≤20%", "100 · Exceptional"],
+                [">20%–30%", "95 · Strong"],
+                [">30%–40%", "90 · Favorable"],
+                [">40%–50%", "85 · Better Than Industry"],
+                [">50%–58%", "80 · Near Industry Benchmark"],
+                [">58%–65%", "70 · Improvement Needed"],
+                [">65%", "55 · Priority Attention"],
               ].map(([range, score]) => (
                 <div className="grid grid-cols-2 items-center px-6 py-3.5" key={range}>
                   <span className="font-bold text-slate-700">{range}</span>
