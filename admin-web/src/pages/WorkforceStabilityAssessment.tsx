@@ -1107,7 +1107,7 @@ export default function WorkforceStabilityAssessment() {
                   {[
                     "Departed Manager",
                     "Role / Location",
-                    "Replacement",
+                    "Coverage / Role Disposition",
                     "Vacancy",
                     "Match Status",
                   ].map((label) => (
@@ -1137,7 +1137,9 @@ export default function WorkforceStabilityAssessment() {
                       {item.replacement || "Not identified"}
                     </td>
                     <td className="px-3 py-2 font-black">
-                      {item.vacancyDays == null
+                      {item.replacementStatus.startsWith("Closed")
+                        ? "Not applicable"
+                        : item.vacancyDays == null
                         ? "Review"
                         : `${item.vacancyDays} days`}
                     </td>

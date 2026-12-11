@@ -151,6 +151,10 @@ const isTechnicianTurnoverTitle = title => {
   if (isApprenticeInternTechnicianTitle(key)) return false;
   return TECHNICIAN_TURNOVER_TITLES.has(key);
 };
+const CRITICAL_ROLE_DISPOSITIONS_2026 = new Map([
+  ['micah herin', { replacement: 'Position eliminated', replacementStatus: 'Closed — position eliminated; no replacement planned', vacancyDays: 0 }],
+  ['brian trombley', { replacement: 'Responsibilities consolidated internally', replacementStatus: 'Closed — responsibilities consolidated; no replacement planned', vacancyDays: 0 }],
+]);
 const defaultPartsServiceClassification = title => {
   const key = normalize(title);
   if (!key) return 'review';
@@ -477,7 +481,18 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       }).map(event => {
         const former = employeeByName.get(normalize(event.name)) || {};
         const terminationDate = event.terminationDate;
+        const confirmedDisposition = CRITICAL_ROLE_DISPOSITIONS_2026.get(normalize(event.name));
+        if (confirmedDisposition) return { ...event, ...confirmedDisposition, replacementDate: '' };
         const replacementName = [clean(former['Termination Replacement Manager First Name']), clean(former['Termination Replacement Manager Last Name'])].filter(Boolean).join(' ');
+        if (['philip barnhart', 'phil barnhart'].includes(normalize(event.name))) {
+          return {
+            ...event,
+            replacement: 'No same-role replacement identified',
+            replacementDate: '',
+            vacancyDays: terminationDate ? daysBetween(terminationDate, analysisAsOf) : null,
+            replacementStatus: `Open at year-end — ${replacementName || 'Mike Morrison'} provides management coverage only; not a same-role replacement`,
+          };
+        }
         if (replacementName) return { ...event, replacement: replacementName, replacementDate: terminationDate, vacancyDays: 0, replacementStatus: 'Team reassigned at termination' };
         const titleKey = normalize(event.jobTitle || former['Job Title']);
         const location = canonicalTurnoverLocation(event.location || former.Location);
