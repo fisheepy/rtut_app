@@ -657,9 +657,11 @@ export default function WorkforceStabilityAssessment() {
               </div>
               <div className="rounded-xl bg-emerald-100 p-3">
                 <p className="text-2xl font-black text-emerald-800">
-                  {Math.max(0, 58 - analysis.earlyTurnover.withinOneYearShare).toFixed(1)} pts
+                  {Math.max(0, 58 - analysis.earlyTurnover.withinOneYearShare).toFixed(1)} percentage points
                 </p>
-                <p className="mt-1 text-[11px] font-bold text-emerald-700">Below industry reference</p>
+                <p className="mt-1 text-[11px] font-bold text-emerald-700">
+                  Lower than the automotive dealership benchmark
+                </p>
               </div>
             </div>
             <div className={`mt-5 inline-flex rounded-2xl border px-5 py-3 ${scoreStyle(analysis.componentScores[2].score)}`}>
