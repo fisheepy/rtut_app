@@ -245,11 +245,11 @@ export default function WorkforceStabilityAssessment() {
                   <h3 className="text-base font-black text-slate-950">
                     {component.label}
                   </h3>
-                  <p className="mt-1 text-sm font-semibold text-slate-600">
-                    Current result:{" "}
-                    <span className="font-black text-slate-950">
-                      {component.value}
-                    </span>
+                  <p className="mt-1 text-xs font-bold uppercase tracking-wide text-slate-400">
+                    Weight {component.weight}%
+                  </p>
+                  <p className="mt-1 text-xs font-bold text-slate-500">
+                    Contributes {contribution.toFixed(1)} pts
                   </p>
                 </div>
                 <div>
@@ -264,13 +264,10 @@ export default function WorkforceStabilityAssessment() {
                 </div>
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">
-                    Weight
+                    Current result
                   </p>
-                  <p className="mt-1 text-xl font-black text-slate-950">
-                    {component.weight}%
-                  </p>
-                  <p className="text-xs font-bold text-indigo-700">
-                    Contributes {contribution.toFixed(1)} pts
+                  <p className="mt-1 text-2xl font-black text-indigo-700">
+                    {component.value}
                   </p>
                 </div>
                 <div>
