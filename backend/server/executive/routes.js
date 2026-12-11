@@ -362,12 +362,13 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const measurableTerminations = datedEvents.filter(event => event.tenureDays != null);
       const incompleteTenureRecords = datedEvents.filter(event => event.tenureDays == null);
       const tenureBands = [
-        { id: '0-90-days', label: '0–90 days', min: 0, max: 90 },
-        { id: '91-days-1-year', label: '91 days–1 year', min: 91, max: 365 },
-        { id: '1-2-years', label: 'More than 1–2 years', min: 366, max: 730 },
-        { id: '2-5-years', label: 'More than 2–5 years', min: 731, max: 1825 },
-        { id: '5-10-years', label: 'More than 5–10 years', min: 1826, max: 3650 },
-        { id: '10-plus-years', label: 'More than 10 years', min: 3651, max: Number.POSITIVE_INFINITY },
+        { id: 'within-3-months', label: 'Within 3 months', min: 0, max: 90 },
+        { id: '3-6-months', label: '3–6 months', min: 91, max: 180 },
+        { id: '6-12-months', label: '6–12 months', min: 181, max: 365 },
+        { id: '1-1-5-years', label: '1–1.5 years', min: 366, max: 548 },
+        { id: '1-5-2-years', label: '1.5–2 years', min: 549, max: 730 },
+        { id: '2-3-years', label: '2–3 years', min: 731, max: 1095 },
+        { id: 'more-than-3-years', label: 'More than 3 years', min: 1096, max: Number.POSITIVE_INFINITY },
       ];
       const tenureDistribution = tenureBands.map((band) => {
         const events = measurableTerminations.filter(event => event.tenureDays >= band.min && event.tenureDays <= band.max);
