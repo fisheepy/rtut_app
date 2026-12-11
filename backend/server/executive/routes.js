@@ -457,12 +457,16 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const technicianSummary = {
         denominator: technicianLocations.reduce((sum, row) => sum + row.denominator, 0),
         terminations: technicianLocations.reduce((sum, row) => sum + row.terminations, 0),
+        voluntary: technicianEvents.filter(event => event.type === 'Voluntary').length,
+        involuntary: technicianEvents.filter(event => event.type === 'Involuntary').length,
       };
       technicianSummary.turnoverRate = turnoverRate(technicianSummary.terminations, technicianSummary.denominator);
       technicianSummary.members = technicianLocations.flatMap(row => row.members);
       const apprenticeInternTechnicianSummary = {
         denominator: apprenticeInternTechnicianLocations.reduce((sum, row) => sum + row.denominator, 0),
         terminations: apprenticeInternTechnicianLocations.reduce((sum, row) => sum + row.terminations, 0),
+        voluntary: apprenticeInternTechnicianEvents.filter(event => event.type === 'Voluntary').length,
+        involuntary: apprenticeInternTechnicianEvents.filter(event => event.type === 'Involuntary').length,
       };
       apprenticeInternTechnicianSummary.turnoverRate = turnoverRate(apprenticeInternTechnicianSummary.terminations, apprenticeInternTechnicianSummary.denominator);
       apprenticeInternTechnicianSummary.members = apprenticeInternTechnicianLocations.flatMap(row => row.members);
@@ -546,9 +550,13 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           turnoverRate: technicianSummary.turnoverRate,
           terminations: technicianSummary.terminations,
           denominator: technicianSummary.denominator,
+          voluntary: technicianSummary.voluntary,
+          involuntary: technicianSummary.involuntary,
           apprenticeInternTurnoverRate: apprenticeInternTechnicianSummary.turnoverRate,
           apprenticeInternTerminations: apprenticeInternTechnicianSummary.terminations,
           apprenticeInternDenominator: apprenticeInternTechnicianSummary.denominator,
+          apprenticeInternVoluntary: apprenticeInternTechnicianSummary.voluntary,
+          apprenticeInternInvoluntary: apprenticeInternTechnicianSummary.involuntary,
           benchmark: {
             dieselShopOverall: 16.5,
             understaffedDieselShops: 18.1,
@@ -563,7 +571,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           { id: 'voluntary-turnover', label: 'Voluntary Turnover', weight: 20, score: componentScores.voluntaryTurnover, value: `${summary.voluntaryRate.toFixed(1)}%`, note: `${summary.voluntary} voluntary departures; ${summary.involuntary} involuntary departures.`, scoringRule: '≤8%=100; >8–10%=95; >10–12%=90; >12–14%=85; >14–16%=80; >16–20%=70; >20%=55', detailTarget: 'voluntary-turnover-detail' },
           { id: 'early-turnover', label: 'Early Turnover', weight: 20, score: componentScores.earlyTurnover, value: `${early365Share.toFixed(1)}%`, note: `${early365.length} of ${measurableTerminations.length} measurable turnover records occurred within one year.`, scoringRule: '≤20%=100; >20–30%=95; >30–40%=90; >40–50%=85; >50–58%=80; >58–65%=70; >65%=55', detailTarget: 'early-turnover-detail' },
           { id: 'location-stability', label: 'Location Stability', weight: 10, score: componentScores.locationStability, value: `${highTurnoverLocations.length} location${highTurnoverLocations.length === 1 ? '' : 's'}`, note: `${highTurnoverLocations.length} locations are above the 20% review threshold.`, scoringRule: '100 points less 10 points for each location above 20%; minimum 45', detailTarget: 'location-stability-detail' },
-          { id: 'technician-retention', label: 'Technician Retention', weight: 15, score: componentScores.technicianRetention, value: `${technicianSummary.turnoverRate.toFixed(1)}%`, note: `${technicianSummary.terminations} Technician / Upfitter departures in an employee base of ${technicianSummary.denominator}.`, scoringRule: '≤16.5%=100; >16.5–20%=95; >20–25%=85; >25–28%=80; >28–35%=70; >35%=55', detailTarget: 'technician-retention-detail' },
+          { id: 'technician-retention', label: 'Technician Retention', weight: 15, score: componentScores.technicianRetention, value: `${technicianSummary.turnoverRate.toFixed(1)}%`, note: `${technicianSummary.terminations} departures (${technicianSummary.voluntary} voluntary; ${technicianSummary.involuntary} involuntary) in an employee base of ${technicianSummary.denominator}.`, scoringRule: '≤16.5%=100; >16.5–20%=95; >20–25%=85; >25–28%=80; >28–35%=70; >35%=55', detailTarget: 'technician-retention-detail' },
           { id: 'critical-position-stability', label: 'Critical-Position Stability', weight: 10, score: componentScores.criticalPositionStability, value: `${openCriticalRoles} open`, note: `${criticalEvents.length} management-level departures identified; average matched vacancy ${averageVacancyDays} days.`, scoringRule: 'Starts at 100; deductions apply for open year-end roles and average vacancy above 30/60/90 days; minimum 45', detailTarget: 'critical-position-detail' },
         ],
         calculationNotes: [

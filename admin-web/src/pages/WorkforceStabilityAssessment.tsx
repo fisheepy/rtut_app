@@ -133,9 +133,13 @@ type Analysis = {
     turnoverRate: number;
     terminations: number;
     denominator: number;
+    voluntary: number;
+    involuntary: number;
     apprenticeInternTurnoverRate: number;
     apprenticeInternTerminations: number;
     apprenticeInternDenominator: number;
+    apprenticeInternVoluntary: number;
+    apprenticeInternInvoluntary: number;
     benchmark: {
       dieselShopOverall: number;
       understaffedDieselShops: number;
@@ -1044,6 +1048,7 @@ export default function WorkforceStabilityAssessment() {
           <div className="rounded-2xl bg-cyan-950 px-6 py-4 text-center text-white">
             <p className="text-3xl font-black">{analysis.technicianRetention.turnoverRate.toFixed(1)}%</p>
             <p className="mt-1 text-xs font-black uppercase tracking-wide text-cyan-200">{analysis.technicianRetention.assessment}</p>
+            <p className="mt-2 text-xs font-bold text-cyan-100">{analysis.technicianRetention.voluntary} voluntary · {analysis.technicianRetention.involuntary} involuntary</p>
           </div>
         </div>
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -1064,6 +1069,10 @@ export default function WorkforceStabilityAssessment() {
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
             <p className="text-sm font-black uppercase tracking-wide text-amber-800">Apprentice / Intern risk signal</p>
             <p className="mt-2 text-3xl font-black text-amber-950">{analysis.technicianRetention.apprenticeInternTurnoverRate.toFixed(1)}%</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-black text-blue-800">{analysis.technicianRetention.apprenticeInternVoluntary} voluntary</span>
+              <span className="rounded-full bg-rose-100 px-3 py-1 text-xs font-black text-rose-800">{analysis.technicianRetention.apprenticeInternInvoluntary} involuntary</span>
+            </div>
             <p className="mt-2 text-sm leading-6 text-amber-900">{analysis.technicianRetention.apprenticeInternTerminations} departures in an employee base of {analysis.technicianRetention.apprenticeInternDenominator}. The small sample is monitored separately and does not directly determine the Technician Retention score.</p>
           </div>
           <div className="overflow-hidden rounded-2xl border border-cyan-100 bg-white">
