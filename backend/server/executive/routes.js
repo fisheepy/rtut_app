@@ -590,10 +590,12 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           { id: 'critical-position-stability', label: 'Critical-Position Stability', weight: 10, score: componentScores.criticalPositionStability, value: `${openCriticalRoles} open`, note: `${criticalEvents.length} management-level departures identified; average matched vacancy ${averageVacancyDays} days.`, scoringRule: 'Starts at 100; deductions apply for open year-end roles and average vacancy above 30/60/90 days; minimum 45', detailTarget: 'critical-position-detail' },
         ],
         calculationNotes: [
-          'Leave-status employees remain in the employee base and are not counted as turnover.',
-          'Retired, deceased, pre-employment cancellations, and test accounts are excluded.',
-          'Early-turnover percentages use only termination records with both a Hire Date and Termination Date.',
-          'Historical replacement matches based on job title and location require administrator review when an effective date is unavailable.',
+          'The annual employee base includes current Active and Leave employees plus valid voluntary and involuntary terminations recorded for the year. Leave-status employees remain in the base and are not counted as turnover.',
+          'Retired, deceased, pre-employment cancellations, and test accounts are excluded from both turnover events and the employee base.',
+          'Early-turnover percentages use only termination records with both a Hire Date and Termination Date; incomplete tenure records are excluded from the early-turnover denominator.',
+          'Technician / Upfitter turnover combines Trailer Mechanic / Technician, Truck Upfit Specialist, Sr. Upfit Specialist, and Van Upfitter. Apprentice and Intern Technician roles are calculated separately.',
+          'Management coverage or reassignment of direct reports does not establish a same-role replacement. Only a confirmed same-role successor closes a vacancy; eliminated positions and internally consolidated responsibilities remain documented but are not counted as open vacancies.',
+          'Historical successor matches use job title, location, and available effective dates. Any match without sufficient effective-date evidence remains subject to administrator review.',
         ],
       });
     } catch (error) {
