@@ -194,9 +194,6 @@ export default function WorkforceStabilityAssessment() {
     });
   };
 
-  const longTenuredExits = analysis.earlyTurnover.tenureDistribution.find(
-    (band) => band.id === "more-than-3-years",
-  );
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-7 px-4 py-6 sm:px-7 lg:px-10">
@@ -587,23 +584,6 @@ export default function WorkforceStabilityAssessment() {
             <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-rose-500" />Involuntary</span>
           </div>
         </div>
-        {longTenuredExits && (
-          <div className="mt-6 grid gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-5 sm:grid-cols-[auto_1fr] sm:items-center">
-            <div className="rounded-2xl bg-rose-900 px-5 py-4 text-center text-white">
-              <p className="text-3xl font-black">{longTenuredExits.percentage.toFixed(1)}%</p>
-              <p className="mt-1 text-[10px] font-black uppercase tracking-wide text-rose-100">of measurable exits</p>
-            </div>
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.14em] text-rose-700">Long-Tenured Employee Turnover</p>
-              <p className="mt-1 text-lg font-black text-rose-950">
-                {longTenuredExits.total} of {analysis.earlyTurnover.measurableTerminations} terminated employees had more than three years of service.
-              </p>
-              <p className="mt-1 text-xs leading-5 text-rose-800">
-                This is the share of turnover events involving long-tenured employees—not the turnover rate among all employees with more than three years of service.
-              </p>
-            </div>
-          </div>
-        )}
         <div className="flex flex-col-reverse">
         <div className="mt-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
