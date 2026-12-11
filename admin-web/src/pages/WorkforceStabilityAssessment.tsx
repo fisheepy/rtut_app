@@ -684,7 +684,9 @@ export default function WorkforceStabilityAssessment() {
               <div className="grid gap-2 md:grid-cols-[190px_1fr_220px] md:items-center" key={band.id}>
                 <div>
                   <p className="font-black text-slate-900">{band.label}</p>
-                  <p className="text-xs text-slate-500">{band.percentage.toFixed(1)}% of measurable exits</p>
+                  <p className="mt-1 inline-flex rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-black text-indigo-800">
+                    {band.percentage.toFixed(1)}% of all measurable exits
+                  </p>
                 </div>
                 <div className="flex h-8 overflow-hidden rounded-lg bg-slate-100" title={`${band.total} employees`}>
                   <div className="grid place-items-center bg-emerald-500 text-xs font-black text-white" style={{ width: `${band.voluntary / denominator * 100}%` }}>
@@ -695,7 +697,7 @@ export default function WorkforceStabilityAssessment() {
                   </div>
                 </div>
                 <p className="text-sm font-bold text-slate-700 md:text-right">
-                  {band.total} total · {band.voluntary} voluntary · {band.involuntary} involuntary
+                  {band.total} total ({band.percentage.toFixed(1)}%) · {band.voluntary} voluntary · {band.involuntary} involuntary
                 </p>
               </div>
             );
