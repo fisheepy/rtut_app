@@ -604,6 +604,7 @@ export default function WorkforceStabilityAssessment() {
             </div>
           </div>
         )}
+        <div className="flex flex-col-reverse">
         <div className="mt-6 rounded-2xl border border-indigo-200 bg-indigo-50 p-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -611,48 +612,41 @@ export default function WorkforceStabilityAssessment() {
                 2026 Voluntary Termination Survey
               </p>
               <h3 className="mt-1 text-xl font-black text-indigo-950">
-                Survey findings connected to the turnover profile
+                Most common concerns and departure drivers
               </h3>
             </div>
             <p className="text-xs font-bold text-indigo-700">
               As of {dateLabel(analysis.voluntarySurvey.asOf)}
             </p>
           </div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-xl bg-white p-4 text-center">
-              <p className="text-3xl font-black text-indigo-950">{analysis.voluntarySurvey.responseRate.toFixed(1)}%</p>
-              <p className="mt-1 text-xs font-bold text-slate-600">
-                Survey coverage ({analysis.voluntarySurvey.responses} of {analysis.voluntarySurvey.eligibleVoluntaryDepartures} voluntary exits)
-              </p>
-            </div>
-            <div className="rounded-xl bg-white p-4 text-center">
-              <p className="text-3xl font-black text-emerald-700">
-                {(analysis.voluntarySurvey.wouldRejoin / analysis.voluntarySurvey.responses * 100).toFixed(1)}%
-              </p>
-              <p className="mt-1 text-xs font-bold text-slate-600">
-                Would consider rejoining ({analysis.voluntarySurvey.wouldRejoin} of {analysis.voluntarySurvey.responses})
-              </p>
-            </div>
-            <div className="rounded-xl bg-white p-4 text-center">
-              <p className="text-3xl font-black text-emerald-700">
-                {analysis.voluntarySurvey.trainingGenerallySufficient} of {analysis.voluntarySurvey.responses}
-              </p>
-              <p className="mt-1 text-xs font-bold text-slate-600">Training was generally sufficient</p>
-            </div>
+          <div className="mt-5 grid gap-3 lg:grid-cols-3">
+            {[
+              ["Pay or benefits", analysis.voluntarySurvey.payBenefitConcerns, "Pay competitiveness, healthcare or benefit cost, and benefit clarity"],
+              ["Management, communication, or culture", analysis.voluntarySurvey.managementCommunicationConcerns, "Supervisor relationships, unresolved concerns, communication, and workplace culture"],
+              ["Role fit, career path, or workload", analysis.voluntarySurvey.roleCareerWorkloadConcerns, "Job fit, expanded duties, advancement opportunities, staffing, and workload"],
+            ].map(([label, value, detail]) => (
+              <div className="rounded-xl border border-indigo-100 bg-white p-5" key={String(label)}>
+                <div className="flex items-start justify-between gap-3">
+                  <p className="font-black text-indigo-950">{label}</p>
+                  <span className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-black text-indigo-900">{value} of {analysis.voluntarySurvey.responses}</span>
+                </div>
+                <p className="mt-3 text-xs leading-5 text-slate-600">{detail}</p>
+              </div>
+            ))}
           </div>
           <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
             <div className="overflow-hidden rounded-xl border border-indigo-100 bg-white">
               <div className="bg-indigo-950 px-4 py-3 text-xs font-black uppercase tracking-wide text-white">
-                Coded concern themes
+                Survey context
               </div>
               {[
-                ["Pay or benefits", analysis.voluntarySurvey.payBenefitConcerns],
-                ["Management, communication, or culture", analysis.voluntarySurvey.managementCommunicationConcerns],
-                ["Role fit, career path, or workload", analysis.voluntarySurvey.roleCareerWorkloadConcerns],
+                ["Survey coverage", `${analysis.voluntarySurvey.responses} of ${analysis.voluntarySurvey.eligibleVoluntaryDepartures} (${analysis.voluntarySurvey.responseRate.toFixed(1)}%)`],
+                ["Would consider rejoining", `${analysis.voluntarySurvey.wouldRejoin} of ${analysis.voluntarySurvey.responses}`],
+                ["Training generally sufficient", `${analysis.voluntarySurvey.trainingGenerallySufficient} of ${analysis.voluntarySurvey.responses}`],
               ].map(([label, value]) => (
                 <div className="flex items-center justify-between border-b border-indigo-50 px-4 py-3 last:border-0" key={String(label)}>
                   <span className="text-sm font-bold text-slate-700">{label}</span>
-                  <span className="font-black text-indigo-900">{value} of {analysis.voluntarySurvey.responses}</span>
+                  <span className="font-black text-indigo-900">{value}</span>
                 </div>
               ))}
             </div>
@@ -723,6 +717,7 @@ export default function WorkforceStabilityAssessment() {
               </div>
             );
           })}
+        </div>
         </div>
       </section>
 
