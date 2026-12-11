@@ -612,43 +612,59 @@ export default function WorkforceStabilityAssessment() {
                 2026 Voluntary Termination Survey
               </p>
               <h3 className="mt-1 text-xl font-black text-indigo-950">
-                Most common concerns and departure drivers
+                What employees valued—and why they left
               </h3>
             </div>
             <p className="text-xs font-bold text-indigo-700">
               As of {dateLabel(analysis.voluntarySurvey.asOf)}
             </p>
           </div>
-          <div className="mt-5 grid gap-3 lg:grid-cols-3">
-            {[
-              ["Pay or benefits", analysis.voluntarySurvey.payBenefitConcerns, "Pay competitiveness, healthcare or benefit cost, and benefit clarity"],
-              ["Management, communication, or culture", analysis.voluntarySurvey.managementCommunicationConcerns, "Supervisor relationships, unresolved concerns, communication, and workplace culture"],
-              ["Role fit, career path, or workload", analysis.voluntarySurvey.roleCareerWorkloadConcerns, "Job fit, expanded duties, advancement opportunities, staffing, and workload"],
-            ].map(([label, value, detail]) => (
-              <div className="rounded-xl border border-indigo-100 bg-white p-5" key={String(label)}>
-                <div className="flex items-start justify-between gap-3">
-                  <p className="font-black text-indigo-950">{label}</p>
-                  <span className="rounded-full bg-indigo-100 px-3 py-1 text-sm font-black text-indigo-900">{value} of {analysis.voluntarySurvey.responses}</span>
+          <div className="mt-5 grid gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+              <p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-700">What employees said Royal did well</p>
+              <h4 className="mt-2 text-lg font-black text-emerald-950">Positive experience remained after departure</h4>
+              <div className="mt-4 space-y-3">
+                <div className="rounded-xl border border-emerald-100 bg-white p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-black text-slate-900">Training and preparation</p>
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-900">{analysis.voluntarySurvey.trainingGenerallySufficient} of {analysis.voluntarySurvey.responses}</span>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">Every respondent indicated that training was generally sufficient. Training was not identified as a common reason for leaving.</p>
                 </div>
-                <p className="mt-3 text-xs leading-5 text-slate-600">{detail}</p>
+                <div className="rounded-xl border border-emerald-100 bg-white p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="font-black text-slate-900">Relationship with Royal</p>
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-black text-emerald-900">{analysis.voluntarySurvey.wouldRejoin} of {analysis.voluntarySurvey.responses}</span>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">Most respondents would consider returning. This suggests that many departures did not reflect a complete breakdown in the employee’s overall relationship with Royal.</p>
+                </div>
               </div>
-            ))}
+            </div>
+            <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5">
+              <p className="text-xs font-black uppercase tracking-[0.14em] text-rose-700">Repeated concerns and departure reasons</p>
+              <h4 className="mt-2 text-lg font-black text-rose-950">Three themes appeared repeatedly</h4>
+              <div className="mt-4 space-y-3">
+                {[
+                  ["Pay or benefits", analysis.voluntarySurvey.payBenefitConcerns, "Pay competitiveness, healthcare or benefit cost, and benefit clarity"],
+                  ["Management, communication, or culture", analysis.voluntarySurvey.managementCommunicationConcerns, "Supervisor relationships, unresolved concerns, communication, and workplace culture"],
+                  ["Role fit, career path, or workload", analysis.voluntarySurvey.roleCareerWorkloadConcerns, "Job fit, expanded duties, advancement opportunities, staffing, and workload"],
+                ].map(([label, value, detail]) => (
+                  <div className="rounded-xl border border-rose-100 bg-white p-4" key={String(label)}>
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="font-black text-slate-900">{label}</p>
+                      <span className="rounded-full bg-rose-100 px-3 py-1 text-sm font-black text-rose-900">{value} of {analysis.voluntarySurvey.responses}</span>
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-slate-600">{detail}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
-          <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-            <div className="overflow-hidden rounded-xl border border-indigo-100 bg-white">
-              <div className="bg-indigo-950 px-4 py-3 text-xs font-black uppercase tracking-wide text-white">
-                Survey context
-              </div>
-              {[
-                ["Survey coverage", `${analysis.voluntarySurvey.responses} of ${analysis.voluntarySurvey.eligibleVoluntaryDepartures} (${analysis.voluntarySurvey.responseRate.toFixed(1)}%)`],
-                ["Would consider rejoining", `${analysis.voluntarySurvey.wouldRejoin} of ${analysis.voluntarySurvey.responses}`],
-                ["Training generally sufficient", `${analysis.voluntarySurvey.trainingGenerallySufficient} of ${analysis.voluntarySurvey.responses}`],
-              ].map(([label, value]) => (
-                <div className="flex items-center justify-between border-b border-indigo-50 px-4 py-3 last:border-0" key={String(label)}>
-                  <span className="text-sm font-bold text-slate-700">{label}</span>
-                  <span className="font-black text-indigo-900">{value}</span>
-                </div>
-              ))}
+          <div className="mt-4 grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
+            <div className="rounded-xl border border-indigo-100 bg-white p-4">
+              <p className="text-xs font-black uppercase tracking-wide text-indigo-700">Survey coverage</p>
+              <p className="mt-2 text-2xl font-black text-indigo-950">{analysis.voluntarySurvey.responses} of {analysis.voluntarySurvey.eligibleVoluntaryDepartures}</p>
+              <p className="mt-1 text-sm leading-6 text-slate-600">{analysis.voluntarySurvey.responseRate.toFixed(1)}% of eligible voluntary departures responded. Results show recurring signals, not the views of every departing employee.</p>
             </div>
             <div className="space-y-3">
               <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
