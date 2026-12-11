@@ -29,6 +29,8 @@ type WorkforceScore = { preliminaryScore: number; scoreLabel: string };
 const sectionIcons = [UsersRound, Sparkles, TrendingUp, ShieldCheck, Building2];
 const assessmentColors = ["#1d4ed8", "#0891b2", "#7c3aed", "#059669", "#d97706"];
 const workforceStabilityPath = "/executive-intelligence/annual-assessment/2026/workforce-stability";
+const talentReadinessPath = "/executive-intelligence/annual-assessment/2026/talent-readiness";
+const sectionPath = (id: string) => id === "workforce-stability" ? workforceStabilityPath : id === "talent-readiness" ? talentReadinessPath : undefined;
 
 function AssessmentCard({ href, className, children, style }: { href?: string; className: string; children: ReactNode; style?: CSSProperties }) {
   return href ? <Link className={className} style={style} to={href}>{children}</Link> : <article className={className} style={style}>{children}</article>;
@@ -146,7 +148,7 @@ export default function AnnualAssessment() {
             const positions = ["left-[1%] top-[46%]", "left-[17%] top-[13%]", "left-1/2 top-0 -translate-x-1/2", "right-[17%] top-[13%]", "right-[1%] top-[46%]"];
             const widths = ["w-[21%]", "w-[20%]", "w-[22%]", "w-[20%]", "w-[21%]"];
             return (
-              <AssessmentCard className={`absolute z-10 rounded-full border bg-white/90 px-4 py-3 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:shadow-xl ${positions[index]} ${widths[index]}`} href={section.id === "workforce-stability" ? workforceStabilityPath : undefined} key={section.id} style={{ borderColor: `${assessmentColors[index]}66` }}>
+              <AssessmentCard className={`absolute z-10 rounded-full border bg-white/90 px-4 py-3 shadow-lg backdrop-blur-md transition hover:-translate-y-0.5 hover:shadow-xl ${positions[index]} ${widths[index]}`} href={sectionPath(section.id)} key={section.id} style={{ borderColor: `${assessmentColors[index]}66` }}>
                 <div className="flex items-center gap-3">
                   <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow-sm" style={{ backgroundColor: assessmentColors[index] }}><Icon className="h-4 w-4" /></div>
                   <div className="min-w-0 flex-1">
@@ -195,14 +197,14 @@ export default function AnnualAssessment() {
           {assessment.sections.map((section, index) => {
             const Icon = sectionIcons[index] || Sparkles;
             return (
-              <article className="rounded-full border bg-white px-4 py-3 shadow-sm" key={section.id} style={{ borderLeftColor: assessmentColors[index], borderLeftWidth: `${Math.max(6, section.weight - 8)}px` }}>
+              <AssessmentCard className="rounded-full border bg-white px-4 py-3 shadow-sm" href={sectionPath(section.id)} key={section.id} style={{ borderLeftColor: assessmentColors[index], borderLeftWidth: `${Math.max(6, section.weight - 8)}px` }}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3"><Icon className="h-5 w-5" style={{ color: assessmentColors[index] }} /><h3 className="text-sm font-black text-slate-950">{section.title}</h3></div>
                   <div className="shrink-0 text-right"><span className="text-2xl font-black leading-none" style={{ color: assessmentColors[index] }}>{typeof section.score === "number" ? section.score : "—"}</span><span className="ml-1 text-[9px] font-black text-slate-400">/100</span></div>
                 </div>
                 <p className="ml-8 mt-1 text-[10px] font-black uppercase tracking-wide text-slate-500">{typeof section.score === "number" ? section.scoreLabel : "Score pending"}</p>
                 <p className="ml-8 mt-1 text-[9px] font-bold uppercase tracking-wide text-slate-400">Assessment weight · {section.weight}%</p>
-              </article>
+              </AssessmentCard>
             );
           })}
           <div className="rounded-2xl border border-indigo-200 bg-white p-5 text-center shadow-sm">
@@ -224,7 +226,7 @@ export default function AnnualAssessment() {
           {assessment.sections.map((section, index) => {
             const Icon = sectionIcons[index] || Sparkles;
             return (
-              <AssessmentCard className={`group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg ${index < 3 ? "xl:col-span-2" : "xl:col-span-3"}`} href={section.id === "workforce-stability" ? workforceStabilityPath : undefined} key={section.id}>
+              <AssessmentCard className={`group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-lg ${index < 3 ? "xl:col-span-2" : "xl:col-span-3"}`} href={sectionPath(section.id)} key={section.id}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="grid h-11 w-11 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Icon className="h-6 w-6" /></div>
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-slate-500">{section.status}</span>
@@ -247,7 +249,7 @@ export default function AnnualAssessment() {
                   {section.criteria.map((criterion) => <li className="flex gap-2" key={criterion}><span className="font-black text-indigo-600">•</span><span>{criterion}</span></li>)}
                 </ul>
                 <p className="mt-4 text-xs font-bold text-slate-500">Data confidence: <span className="text-slate-800">{section.dataConfidence}</span></p>
-                <div className="mt-5 flex items-center gap-2 text-sm font-bold text-indigo-700">{section.id === "workforce-stability" ? "Open detailed analysis" : "Next step pending"} <ArrowRight className="h-4 w-4" /></div>
+                <div className="mt-5 flex items-center gap-2 text-sm font-bold text-indigo-700">{sectionPath(section.id) ? (section.id === "workforce-stability" ? "Open detailed analysis" : "Open framework") : "Next step pending"} <ArrowRight className="h-4 w-4" /></div>
               </AssessmentCard>
             );
           })}

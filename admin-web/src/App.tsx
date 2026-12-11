@@ -20,6 +20,7 @@ import SalaryEmployeeAnalysis from './pages/SalaryEmployeeAnalysis'
 import ExecutiveIntelligence from './pages/ExecutiveIntelligence'
 import AnnualAssessment from './pages/AnnualAssessment'
 import WorkforceStabilityAssessment from './pages/WorkforceStabilityAssessment'
+import TalentReadinessAssessment from './pages/TalentReadinessAssessment'
 
 type AdminUser = {
   firstName?: string
@@ -344,6 +345,7 @@ export default function App() {
           <Route path="/executive-intelligence" element={<ExecutiveIntelligence />} />
           <Route path="/executive-intelligence/annual-assessment/2026" element={<AnnualAssessment />} />
           <Route path="/executive-intelligence/annual-assessment/2026/workforce-stability" element={<WorkforceStabilityAssessment />} />
+          <Route path="/executive-intelligence/annual-assessment/2026/talent-readiness" element={<TalentReadinessAssessment />} />
           <Route path="/payroll-verification" element={<PayrollVerification />} />
           <Route path="/insurance-breakout" element={<InsuranceBreakout />} />
           <Route path="/commission-roster" element={<CommissionRoster />} />
