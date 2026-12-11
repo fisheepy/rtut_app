@@ -129,6 +129,21 @@ type Analysis = {
       members: TechnicianMember[];
     }>;
   };
+  technicianRetention: {
+    turnoverRate: number;
+    terminations: number;
+    denominator: number;
+    apprenticeInternTurnoverRate: number;
+    apprenticeInternTerminations: number;
+    apprenticeInternDenominator: number;
+    benchmark: {
+      dieselShopOverall: number;
+      understaffedDieselShops: number;
+      truckDealerExperiencedTechnician: number;
+      truckDealerAllTechnicians: number;
+    };
+    assessment: string;
+  };
   criticalPositions: {
     definition: string;
     totalDepartures: number;
@@ -288,7 +303,7 @@ export default function WorkforceStabilityAssessment() {
               Workforce Stability Score
             </p>
             <h2 className="mt-1 text-2xl font-black text-slate-950">
-              Five scoring components
+              Six scoring components
             </h2>
             <p className="mt-2 text-sm text-slate-600">
               Each raw score is multiplied by its internal weight. The five
@@ -861,7 +876,7 @@ export default function WorkforceStabilityAssessment() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-600">
-              4 · Location Stability · 15% Weight
+              4 · Location Stability · 10% Weight
             </p>
             <h2 className="mt-1 text-2xl font-black text-slate-950">
               Turnover by location
@@ -1019,13 +1034,55 @@ export default function WorkforceStabilityAssessment() {
         </div>
       </section>
 
+      <section className="scroll-mt-6 rounded-3xl border border-cyan-200 bg-gradient-to-br from-cyan-50 to-blue-50 p-6 shadow-sm" id="technician-retention-detail">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[0.15em] text-cyan-700">5 · Technician Retention · 15% Weight</p>
+            <h2 className="mt-1 text-2xl font-black text-slate-950">Technician / Upfitter retention</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">Royal’s experienced technician group is compared with diesel-shop and commercial truck-dealer turnover benchmarks. Apprentice / Intern results are displayed as a separate small-sample risk signal.</p>
+          </div>
+          <div className="rounded-2xl bg-cyan-950 px-6 py-4 text-center text-white">
+            <p className="text-3xl font-black">{analysis.technicianRetention.turnoverRate.toFixed(1)}%</p>
+            <p className="mt-1 text-xs font-black uppercase tracking-wide text-cyan-200">{analysis.technicianRetention.assessment}</p>
+          </div>
+        </div>
+        <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {[
+            ["Royal Technician / Upfitter", analysis.technicianRetention.turnoverRate, `${analysis.technicianRetention.terminations} / ${analysis.technicianRetention.denominator}`],
+            ["Diesel shops overall", analysis.technicianRetention.benchmark.dieselShopOverall, "Industry benchmark"],
+            ["Experienced truck-dealer tech", analysis.technicianRetention.benchmark.truckDealerExperiencedTechnician, "A-Tech / team leader"],
+            ["All truck-dealer technicians", analysis.technicianRetention.benchmark.truckDealerAllTechnicians, "All technician levels"],
+          ].map(([label, value, note]) => (
+            <div className="rounded-2xl border border-cyan-100 bg-white p-5" key={String(label)}>
+              <p className="text-sm font-black text-slate-700">{label}</p>
+              <p className="mt-2 text-3xl font-black text-cyan-950">{Number(value).toFixed(1)}%</p>
+              <p className="mt-1 text-xs font-bold text-slate-500">{note}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1.4fr]">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <p className="text-sm font-black uppercase tracking-wide text-amber-800">Apprentice / Intern risk signal</p>
+            <p className="mt-2 text-3xl font-black text-amber-950">{analysis.technicianRetention.apprenticeInternTurnoverRate.toFixed(1)}%</p>
+            <p className="mt-2 text-sm leading-6 text-amber-900">{analysis.technicianRetention.apprenticeInternTerminations} departures in an employee base of {analysis.technicianRetention.apprenticeInternDenominator}. The small sample is monitored separately and does not directly determine the Technician Retention score.</p>
+          </div>
+          <div className="overflow-hidden rounded-2xl border border-cyan-100 bg-white">
+            <div className="bg-cyan-950 px-5 py-3 text-sm font-black text-white">Technician Retention Scoring Standard</div>
+            <div className="divide-y divide-cyan-50 text-sm">{[
+              ["≤16.5%", "100 · Strong"], [">16.5%–20%", "95 · Favorable"], [">20%–25%", "85 · Moderate Retention Concern"], [">25%–28%", "80 · Near Truck-Dealer Benchmark"], [">28%–35%", "70 · Improvement Needed"], [">35%", "55 · Priority Attention"],
+            ].map(([range, score]) => <div className="grid grid-cols-2 px-5 py-3" key={range}><span className="font-bold text-slate-700">{range}</span><span className="text-right font-black text-cyan-950">{score}</span></div>)}</div>
+          </div>
+        </div>
+        <p className="mt-4 text-xs leading-5 text-slate-600">Sources: American Transportation Research Institute, <a className="font-bold text-cyan-800 underline" href="https://truckingresearch.org/wp-content/uploads/2025/08/ATRI-Addressing-the-Shortage-of-Qualified-Diesel-Technicians-08-2025.pdf#page=18" rel="noreferrer" target="_blank">Addressing the Shortage of Qualified Diesel Technicians</a>; American Truck Dealers, <a className="font-bold text-cyan-800 underline" href="https://www.atdworkforcestudy.com/files/2026-atd-sample-report.pdf#page=3" rel="noreferrer" target="_blank">Dealership Workforce Study sample</a>.</p>
+      </section>
+
       <section>
         <article
           className="scroll-mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
           id="critical-position-detail"
         >
           <p className="text-xs font-black uppercase tracking-[0.15em] text-emerald-700">
-            5 · Critical-Position Stability · 15% Weight
+            6 · Critical-Position Stability · 10% Weight
           </p>
           <h2 className="mt-1 text-2xl font-black text-slate-950">
             Management continuity

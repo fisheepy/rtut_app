@@ -505,9 +505,10 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         voluntaryTurnover: scoreByUpperBounds(summary.voluntaryRate, [[8, 100], [10, 95], [12, 90], [14, 85], [16, 80], [20, 70], [1000, 55]]),
         earlyTurnover: scoreByUpperBounds(early365Share, [[20, 100], [30, 95], [40, 90], [50, 85], [58, 80], [65, 70], [1000, 55]]),
         locationStability: Math.max(45, 100 - highTurnoverLocations.length * 10),
+        technicianRetention: scoreByUpperBounds(technicianSummary.turnoverRate, [[16.5, 100], [20, 95], [25, 85], [28, 80], [35, 70], [1000, 55]]),
         criticalPositionStability: criticalEvents.length === 0 ? 100 : Math.max(45, 100 - openCriticalRoles * 15 - (averageVacancyDays > 90 ? 15 : averageVacancyDays > 60 ? 10 : averageVacancyDays > 30 ? 5 : 0)),
       };
-      const preliminaryScore = Math.round(componentScores.totalTurnover * 0.30 + componentScores.voluntaryTurnover * 0.20 + componentScores.earlyTurnover * 0.20 + componentScores.locationStability * 0.15 + componentScores.criticalPositionStability * 0.15);
+      const preliminaryScore = Math.round(componentScores.totalTurnover * 0.25 + componentScores.voluntaryTurnover * 0.20 + componentScores.earlyTurnover * 0.20 + componentScores.locationStability * 0.10 + componentScores.technicianRetention * 0.15 + componentScores.criticalPositionStability * 0.10);
       const scoreLabel = preliminaryScore >= 85 ? 'Strong' : preliminaryScore >= 75 ? 'Meets Royal Standard' : preliminaryScore >= 60 ? 'Improvement Needed' : 'Priority Attention';
 
       return res.json({
@@ -541,13 +542,29 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           apprenticeInternTechnicianSummary,
           apprenticeInternTechnicianLocations,
         },
+        technicianRetention: {
+          turnoverRate: technicianSummary.turnoverRate,
+          terminations: technicianSummary.terminations,
+          denominator: technicianSummary.denominator,
+          apprenticeInternTurnoverRate: apprenticeInternTechnicianSummary.turnoverRate,
+          apprenticeInternTerminations: apprenticeInternTechnicianSummary.terminations,
+          apprenticeInternDenominator: apprenticeInternTechnicianSummary.denominator,
+          benchmark: {
+            dieselShopOverall: 16.5,
+            understaffedDieselShops: 18.1,
+            truckDealerExperiencedTechnician: 19,
+            truckDealerAllTechnicians: 28,
+          },
+          assessment: technicianSummary.turnoverRate <= 16.5 ? 'Strong' : technicianSummary.turnoverRate <= 20 ? 'Favorable' : technicianSummary.turnoverRate <= 25 ? 'Moderate Retention Concern' : technicianSummary.turnoverRate <= 28 ? 'Near Truck-Dealer Benchmark' : 'Improvement Needed',
+        },
         criticalPositions: { definition: 'Manager and above, identified by managed direct reports or management-level title evidence.', totalDepartures: criticalEvents.length, openAtYearEnd: openCriticalRoles, averageVacancyDays, events: criticalEvents },
         componentScores: [
-          { id: 'total-turnover', label: 'Total Turnover', weight: 30, score: componentScores.totalTurnover, value: `${summary.totalRate.toFixed(1)}%`, note: `${summary.total} valid turnover events in an employee base of ${summary.denominator}.`, scoringRule: '≤15%=100; >15–17%=95; >17–20%=90; >20–23%=85; >23–25%=80; >25–30%=70; >30%=55', detailTarget: 'total-turnover-detail' },
+          { id: 'total-turnover', label: 'Total Turnover', weight: 25, score: componentScores.totalTurnover, value: `${summary.totalRate.toFixed(1)}%`, note: `${summary.total} valid turnover events in an employee base of ${summary.denominator}.`, scoringRule: '≤15%=100; >15–17%=95; >17–20%=90; >20–23%=85; >23–25%=80; >25–30%=70; >30%=55', detailTarget: 'total-turnover-detail' },
           { id: 'voluntary-turnover', label: 'Voluntary Turnover', weight: 20, score: componentScores.voluntaryTurnover, value: `${summary.voluntaryRate.toFixed(1)}%`, note: `${summary.voluntary} voluntary departures; ${summary.involuntary} involuntary departures.`, scoringRule: '≤8%=100; >8–10%=95; >10–12%=90; >12–14%=85; >14–16%=80; >16–20%=70; >20%=55', detailTarget: 'voluntary-turnover-detail' },
           { id: 'early-turnover', label: 'Early Turnover', weight: 20, score: componentScores.earlyTurnover, value: `${early365Share.toFixed(1)}%`, note: `${early365.length} of ${measurableTerminations.length} measurable turnover records occurred within one year.`, scoringRule: '≤20%=100; >20–30%=95; >30–40%=90; >40–50%=85; >50–58%=80; >58–65%=70; >65%=55', detailTarget: 'early-turnover-detail' },
-          { id: 'location-stability', label: 'Location Stability', weight: 15, score: componentScores.locationStability, value: `${highTurnoverLocations.length} location${highTurnoverLocations.length === 1 ? '' : 's'}`, note: `${highTurnoverLocations.length} locations are above the 20% review threshold.`, scoringRule: '100 points less 10 points for each location above 20%; minimum 45', detailTarget: 'location-stability-detail' },
-          { id: 'critical-position-stability', label: 'Critical-Position Stability', weight: 15, score: componentScores.criticalPositionStability, value: `${openCriticalRoles} open`, note: `${criticalEvents.length} management-level departures identified; average matched vacancy ${averageVacancyDays} days.`, scoringRule: 'Starts at 100; deductions apply for open year-end roles and average vacancy above 30/60/90 days; minimum 45', detailTarget: 'critical-position-detail' },
+          { id: 'location-stability', label: 'Location Stability', weight: 10, score: componentScores.locationStability, value: `${highTurnoverLocations.length} location${highTurnoverLocations.length === 1 ? '' : 's'}`, note: `${highTurnoverLocations.length} locations are above the 20% review threshold.`, scoringRule: '100 points less 10 points for each location above 20%; minimum 45', detailTarget: 'location-stability-detail' },
+          { id: 'technician-retention', label: 'Technician Retention', weight: 15, score: componentScores.technicianRetention, value: `${technicianSummary.turnoverRate.toFixed(1)}%`, note: `${technicianSummary.terminations} Technician / Upfitter departures in an employee base of ${technicianSummary.denominator}.`, scoringRule: '≤16.5%=100; >16.5–20%=95; >20–25%=85; >25–28%=80; >28–35%=70; >35%=55', detailTarget: 'technician-retention-detail' },
+          { id: 'critical-position-stability', label: 'Critical-Position Stability', weight: 10, score: componentScores.criticalPositionStability, value: `${openCriticalRoles} open`, note: `${criticalEvents.length} management-level departures identified; average matched vacancy ${averageVacancyDays} days.`, scoringRule: 'Starts at 100; deductions apply for open year-end roles and average vacancy above 30/60/90 days; minimum 45', detailTarget: 'critical-position-detail' },
         ],
         calculationNotes: [
           'Leave-status employees remain in the employee base and are not counted as turnover.',
