@@ -15,6 +15,7 @@ type TurnoverEvent = {
   hireDate: string;
   terminationDate: string;
   tenureDays: number | null;
+  dataReviewNote?: string;
 };
 type LocationRow = {
   location: string;
@@ -54,6 +55,7 @@ type Analysis = {
   unclassified: string[];
   earlyTurnover: {
     measurableTerminations: number;
+    incompleteRecords: TurnoverEvent[];
     within90Days: number;
     within90DaysShare: number;
     withinOneYear: number;
@@ -669,6 +671,19 @@ export default function WorkforceStabilityAssessment() {
             {analysis.earlyTurnover.within90Days} occurred within 90 days and{" "}
             {analysis.earlyTurnover.withinOneYear} occurred within one year.
           </p>
+          {analysis.earlyTurnover.incompleteRecords.length > 0 && (
+            <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              <p className="font-black">Date review needed</p>
+              {analysis.earlyTurnover.incompleteRecords.map((item) => (
+                <p
+                  className="mt-2 leading-6"
+                  key={`${item.name}-${item.terminationDate}`}
+                >
+                  <strong>{item.name}</strong>: {item.dataReviewNote || "Hire Date or Termination Date is missing."}
+                </p>
+              ))}
+            </div>
+          )}
           <div className="mt-5 max-h-[430px] overflow-auto">
             <table className="min-w-full text-left text-sm">
               <thead className="sticky top-0 bg-slate-100">

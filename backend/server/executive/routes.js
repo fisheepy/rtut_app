@@ -62,34 +62,35 @@ const TURNOVER_Q3_2026_EXCLUDED_EMPLOYEES = {
   retired: ['Daniel Savat', 'Kenneth Allen', 'Leslie Carder', 'Mark Duimstra'],
 };
 const TURNOVER_Q3_2026_EVENTS = [
-  ['Zachary Ghadieh', 'Involuntary', 'Dearborn', 'Trailer Mechanic / Technician'],
-  ['Sean Matatall', 'Involuntary', 'Dearborn', 'Trailer Mechanic / Technician'],
-  ['Harold Tackett', 'Involuntary', 'Dearborn', 'Trailer Mechanic / Technician'],
-  ['Gary Melletat', 'Involuntary', 'Dearborn', 'Service Writer'],
-  ['Sean Cullen', 'Involuntary', 'Grand Rapids', 'Truck Upfit Specialist'],
-  ['Tristen Kuprienko', 'Involuntary', 'Hudsonville', 'Apprentice Service Technician'],
-  ['Rebecca Murphy', 'Involuntary', 'West Michigan', 'Title Processing Clerk'],
-  ['Kimberlee Arnold', 'Involuntary', 'West Michigan', 'HR Business Partner - West Michigan'],
-  ['Micah Herin', 'Involuntary', 'West Michigan', 'Territory Manager'],
-  ['Cordell Wyatt', 'Involuntary', 'Wixom', 'Apprentice Service Technician'],
-  ['David Schoenherr', 'Involuntary', 'Warren', 'General Manager'],
-  ['Nathan Alda', 'Voluntary', 'Dearborn', 'Warehouse Associate'],
-  ['Joshua Rapley', 'Voluntary', 'Dearborn', 'Inside Parts Sales'],
-  ['Wala Baha', 'Voluntary', 'Dearborn', 'Trailer Mechanic / Technician'],
-  ['Jeffrey Ouellette', 'Voluntary', 'Dearborn', 'Trailer Mechanic / Technician'],
-  ['Taylor Flamard', 'Voluntary', 'Dearborn', 'Trailer Mechanic / Technician'],
-  ['Michael Dewater', 'Voluntary', 'Gaylord', 'Warehouse Associate / Parts Driver'],
-  ['Amanda Weber', 'Voluntary', 'Gaylord', 'Service Writer'],
-  ['Timothy Leys Jr', 'Voluntary', 'Grand Rapids', 'Truck Upfit Specialist'],
-  ['Tyler Revard', 'Voluntary', 'Grand Rapids', 'Project Specialist'],
-  ['Robert Bright', 'Voluntary', 'Grand Rapids', 'Truck Upfit Specialist'],
-  ['Nathan Woods', 'Voluntary', 'Grand Rapids', 'Truck Upfit Specialist'],
-  ['James Ray McFarland', 'Voluntary', 'Hudsonville', 'Trailer Mechanic / Technician'],
-  ['Matthew Hough', 'Voluntary', 'Hudsonville', 'Trailer Mechanic / Technician'],
-  ['Steven Chapman II', 'Voluntary', 'Warren', 'Apprentice Service Technician'],
-  ['Vincent Lisowski', 'Voluntary', 'Warren', 'Apprentice Service Technician'],
-  ['Brian Trombley', 'Voluntary', 'Corporate', 'Director of Corporate Projects & IT'],
-].map(([name, type, location, jobTitle]) => ({ name, type, location, jobTitle, terminationDate: '', period: 'Q3 2026 baseline' }));
+  ['Zachary Ghadieh', 'Involuntary', 'Dearborn', 'Trailer Mechanic / Technician', '2026-04-27', '2026-08-06'],
+  ['Sean Matatall', 'Involuntary', 'Dearborn', 'Trailer Mechanic / Technician', '2022-07-18', '2026-05-08'],
+  ['Harold Tackett', 'Involuntary', 'Dearborn', 'Trailer Mechanic / Technician', '2010-05-04', '2026-08-31'],
+  ['Gary Melletat', 'Involuntary', 'Dearborn', 'Service Writer', '2024-06-17', '2026-08-01'],
+  ['Sean Cullen', 'Involuntary', 'Grand Rapids', 'Truck Upfit Specialist', '2013-11-18', '2026-04-11'],
+  ['Tristen Kuprienko', 'Involuntary', 'Hudsonville', 'Apprentice Service Technician', '2025-08-27', '2026-05-30'],
+  ['Rebecca Murphy', 'Involuntary', 'West Michigan', 'Title Processing Clerk', '2025-01-20', '2026-02-17'],
+  ['Kimberlee Arnold', 'Involuntary', 'West Michigan', 'HR Business Partner - West Michigan', '2024-02-01', '2026-01-21'],
+  ['Micah Herin', 'Involuntary', 'West Michigan', 'Territory Manager', '2024-12-09', '2026-01-21'],
+  ['Cordell Wyatt', 'Involuntary', 'Wixom', 'Apprentice Service Technician', '2024-12-16', '2026-08-17'],
+  ['David Schoenherr', 'Involuntary', 'Warren', 'General Manager', '2025-04-07', '2026-07-31'],
+  ['Nathan Alda', 'Voluntary', 'Dearborn', 'Warehouse Associate', '2022-08-10', '2026-07-30'],
+  ['Joshua Rapley', 'Voluntary', 'Dearborn', 'Inside Parts Sales', '2024-08-05', '2026-07-24'],
+  ['Wala Baha', 'Voluntary', 'Dearborn', 'Trailer Mechanic / Technician', '2025-01-13', '2026-02-05'],
+  ['Jeffrey Ouellette', 'Voluntary', 'Dearborn', 'Trailer Mechanic / Technician', '2023-07-31', '2026-02-21'],
+  ['Taylor Flamard', 'Voluntary', 'Dearborn', 'Trailer Mechanic / Technician', '2025-04-28', '2026-06-20'],
+  ['Michael Dewater', 'Voluntary', 'Gaylord', 'Warehouse Associate / Parts Driver', '2025-06-23', '2026-03-07'],
+  ['Amanda Weber', 'Voluntary', 'Gaylord', 'Service Writer', '2024-01-31', '2026-06-20'],
+  ['Timothy Leys Jr', 'Voluntary', 'Grand Rapids', 'Truck Upfit Specialist', '2021-03-01', '2026-01-16'],
+  ['Tyler Revard', 'Voluntary', 'Grand Rapids', 'Project Specialist', '2025-01-27', '2026-07-07'],
+  ['Robert Bright', 'Voluntary', 'Grand Rapids', 'Truck Upfit Specialist', '2026-06-15', '2026-07-27'],
+  // Nathan Woods was rehired on 2026-10-26 after the prior employment cycle ended on 2026-02-06.
+  ['Nathan Woods', 'Voluntary', 'Grand Rapids', 'Truck Upfit Specialist', '2024-04-15', '2026-02-06'],
+  ['James Ray McFarland', 'Voluntary', 'Hudsonville', 'Trailer Mechanic / Technician', '2026-02-16', '2026-02-20'],
+  ['Matthew Hough', 'Voluntary', 'Hudsonville', 'Trailer Mechanic / Technician', '2026-06-29', '2026-08-14'],
+  ['Steven Chapman II', 'Voluntary', 'Warren', 'Apprentice Service Technician', '2024-01-22', '2026-04-03'],
+  ['Vincent Lisowski', 'Voluntary', 'Warren', 'Apprentice Service Technician', '2024-06-03', '2026-06-04'],
+  ['Brian Trombley', 'Voluntary', 'Corporate', 'Director of Corporate Projects & IT', '2015-11-23', '2026-09-15'],
+].map(([name, type, location, jobTitle, hireDate, terminationDate, dataReviewNote = '']) => ({ name, type, location, jobTitle, hireDate, terminationDate, dataReviewNote, period: 'Q3 2026 baseline' }));
 const PARTS_SERVICE_Q3_2026 = [
   { location: 'Cleveland', denominator: 4, voluntary: 0, involuntary: 0 },
   { location: 'Dearborn', denominator: 62, voluntary: 5, involuntary: 4 },
@@ -320,7 +321,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
 
       const turnoverEvents = TURNOVER_Q3_2026_EVENTS.map(event => {
         const employee = employeeByName.get(normalize(event.name));
-        return { ...event, terminationDate: dateOnly(employee?.['Termination Date']), hireDate: employeeHireDate(employee), employeeId: employee?._id ? String(employee._id) : '' };
+        return { ...event, employeeId: employee?._id ? String(employee._id) : '' };
       });
       const unclassified = [];
       for (const employee of employees) {
@@ -351,13 +352,15 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const summary = turnoverSummary(locations);
       const datedEvents = turnoverEvents.map(event => {
         const employee = employeeByName.get(normalize(event.name));
-        const hireDate = event.hireDate || employeeHireDate(employee);
-        const terminationDate = event.terminationDate || dateOnly(employee?.['Termination Date']);
+        const isQ3Baseline = event.period === 'Q3 2026 baseline';
+        const hireDate = isQ3Baseline ? event.hireDate : event.hireDate || employeeHireDate(employee);
+        const terminationDate = isQ3Baseline ? event.terminationDate : event.terminationDate || dateOnly(employee?.['Termination Date']);
         return { ...event, hireDate, terminationDate, tenureDays: hireDate && terminationDate ? daysBetween(hireDate, terminationDate) : null };
       });
       const early90 = datedEvents.filter(event => event.tenureDays != null && event.tenureDays <= 90);
       const early365 = datedEvents.filter(event => event.tenureDays != null && event.tenureDays <= 365);
       const measurableTerminations = datedEvents.filter(event => event.tenureDays != null);
+      const incompleteTenureRecords = datedEvents.filter(event => event.tenureDays == null);
       const early90Share = measurableTerminations.length ? Math.round(early90.length / measurableTerminations.length * 1000) / 10 : 0;
       const early365Share = measurableTerminations.length ? Math.round(early365.length / measurableTerminations.length * 1000) / 10 : 0;
       const highTurnoverLocations = locations.filter(row => row.totalRate > 20);
@@ -409,7 +412,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         year: 2026, status: 'Preliminary — Myra Review', analysisAsOf, assumption: 'No additional 2026 employee departures are assumed after the current system record.',
         preliminaryScore, scoreLabel, royalStandard: 75,
         summary, locations, turnoverEvents: datedEvents, unclassified,
-        earlyTurnover: { measurableTerminations: measurableTerminations.length, within90Days: early90.length, within90DaysShare: early90Share, withinOneYear: early365.length, withinOneYearShare: early365Share, employeesWithin90Days: early90, employeesWithinOneYear: early365 },
+        earlyTurnover: { measurableTerminations: measurableTerminations.length, incompleteRecords: incompleteTenureRecords, within90Days: early90.length, within90DaysShare: early90Share, withinOneYear: early365.length, withinOneYearShare: early365Share, employeesWithin90Days: early90, employeesWithinOneYear: early365 },
         locationStability: { threshold: 20, highTurnoverLocations },
         criticalPositions: { definition: 'Manager and above, identified by managed direct reports or management-level title evidence.', totalDepartures: criticalEvents.length, openAtYearEnd: openCriticalRoles, averageVacancyDays, events: criticalEvents },
         componentScores: [
