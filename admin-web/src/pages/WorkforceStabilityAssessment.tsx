@@ -56,6 +56,14 @@ type Analysis = {
   earlyTurnover: {
     measurableTerminations: number;
     incompleteRecords: TurnoverEvent[];
+    tenureDistribution: Array<{
+      id: string;
+      label: string;
+      total: number;
+      voluntary: number;
+      involuntary: number;
+      percentage: number;
+    }>;
     within90Days: number;
     within90DaysShare: number;
     withinOneYear: number;
@@ -651,6 +659,50 @@ export default function WorkforceStabilityAssessment() {
               ))}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-700">
+              All measurable turnover
+            </p>
+            <h2 className="mt-1 text-2xl font-black text-slate-950">
+              Seniority distribution at termination
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Distribution of {analysis.earlyTurnover.measurableTerminations} employees by completed service at the time of termination.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-4 text-xs font-bold text-slate-600">
+            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-emerald-500" />Voluntary</span>
+            <span className="inline-flex items-center gap-2"><span className="h-3 w-3 rounded-sm bg-rose-500" />Involuntary</span>
+          </div>
+        </div>
+        <div className="mt-6 space-y-5">
+          {analysis.earlyTurnover.tenureDistribution.map((band) => {
+            const denominator = analysis.earlyTurnover.measurableTerminations || 1;
+            return (
+              <div className="grid gap-2 md:grid-cols-[190px_1fr_220px] md:items-center" key={band.id}>
+                <div>
+                  <p className="font-black text-slate-900">{band.label}</p>
+                  <p className="text-xs text-slate-500">{band.percentage.toFixed(1)}% of measurable exits</p>
+                </div>
+                <div className="flex h-8 overflow-hidden rounded-lg bg-slate-100" title={`${band.total} employees`}>
+                  <div className="grid place-items-center bg-emerald-500 text-xs font-black text-white" style={{ width: `${band.voluntary / denominator * 100}%` }}>
+                    {band.voluntary > 0 ? band.voluntary : ""}
+                  </div>
+                  <div className="grid place-items-center bg-rose-500 text-xs font-black text-white" style={{ width: `${band.involuntary / denominator * 100}%` }}>
+                    {band.involuntary > 0 ? band.involuntary : ""}
+                  </div>
+                </div>
+                <p className="text-sm font-bold text-slate-700 md:text-right">
+                  {band.total} total · {band.voluntary} voluntary · {band.involuntary} involuntary
+                </p>
+              </div>
+            );
+          })}
         </div>
       </section>
 

@@ -361,6 +361,27 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const early365 = datedEvents.filter(event => event.tenureDays != null && event.tenureDays <= 365);
       const measurableTerminations = datedEvents.filter(event => event.tenureDays != null);
       const incompleteTenureRecords = datedEvents.filter(event => event.tenureDays == null);
+      const tenureBands = [
+        { id: '0-90-days', label: '0–90 days', min: 0, max: 90 },
+        { id: '91-days-1-year', label: '91 days–1 year', min: 91, max: 365 },
+        { id: '1-2-years', label: 'More than 1–2 years', min: 366, max: 730 },
+        { id: '2-5-years', label: 'More than 2–5 years', min: 731, max: 1825 },
+        { id: '5-10-years', label: 'More than 5–10 years', min: 1826, max: 3650 },
+        { id: '10-plus-years', label: 'More than 10 years', min: 3651, max: Number.POSITIVE_INFINITY },
+      ];
+      const tenureDistribution = tenureBands.map((band) => {
+        const events = measurableTerminations.filter(event => event.tenureDays >= band.min && event.tenureDays <= band.max);
+        const voluntary = events.filter(event => event.type === 'Voluntary').length;
+        const involuntary = events.filter(event => event.type === 'Involuntary').length;
+        return {
+          id: band.id,
+          label: band.label,
+          total: events.length,
+          voluntary,
+          involuntary,
+          percentage: measurableTerminations.length ? Math.round(events.length / measurableTerminations.length * 1000) / 10 : 0,
+        };
+      });
       const early90Share = measurableTerminations.length ? Math.round(early90.length / measurableTerminations.length * 1000) / 10 : 0;
       const early365Share = measurableTerminations.length ? Math.round(early365.length / measurableTerminations.length * 1000) / 10 : 0;
       const highTurnoverLocations = locations.filter(row => row.totalRate > 20);
@@ -412,7 +433,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         year: 2026, status: 'Preliminary — Myra Review', analysisAsOf, assumption: 'No additional 2026 employee departures are assumed after the current system record.',
         preliminaryScore, scoreLabel, royalStandard: 75,
         summary, locations, turnoverEvents: datedEvents, unclassified,
-        earlyTurnover: { measurableTerminations: measurableTerminations.length, incompleteRecords: incompleteTenureRecords, within90Days: early90.length, within90DaysShare: early90Share, withinOneYear: early365.length, withinOneYearShare: early365Share, employeesWithin90Days: early90, employeesWithinOneYear: early365 },
+        earlyTurnover: { measurableTerminations: measurableTerminations.length, incompleteRecords: incompleteTenureRecords, tenureDistribution, within90Days: early90.length, within90DaysShare: early90Share, withinOneYear: early365.length, withinOneYearShare: early365Share, employeesWithin90Days: early90, employeesWithinOneYear: early365 },
         locationStability: { threshold: 20, highTurnoverLocations },
         criticalPositions: { definition: 'Manager and above, identified by managed direct reports or management-level title evidence.', totalDepartures: criticalEvents.length, openAtYearEnd: openCriticalRoles, averageVacancyDays, events: criticalEvents },
         componentScores: [
