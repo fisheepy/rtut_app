@@ -2,10 +2,10 @@ import { ArrowLeft, BriefcaseBusiness, GraduationCap, Network, ShieldCheck, Spar
 import { Link } from "react-router-dom";
 
 const components = [
-  { number: "1", title: "Training Completion Rate", weight: 25, score: 90, result: "90.2% company completion", icon: GraduationCap, color: "#2563eb", question: "Are employees completing the training assigned to them?", measures: ["Company completion rate", "Completion rate by location", "Assigned versus completed training", "Locations requiring follow-up"] },
-  { number: "2", title: "Workforce Age Distribution", weight: 30, score: null, result: "205 employees reviewed", icon: UsersRound, color: "#7c3aed", question: "Does Royal have a sustainable age mix and a plan to transfer knowledge in critical roles?", measures: ["Company age distribution", "Median workforce age", "Employees age 60 and older", "Critical-role aging exposure"] },
-  { number: "3", title: "Management & Technical Bench Strength", weight: 25, score: null, result: "Pending review", icon: Network, color: "#059669", question: "Does Royal have the next level of management and technical capability ready?", measures: ["Management coverage", "Experienced technician capacity", "Apprentice-to-technician pipeline", "Single-person dependency risk"] },
-  { number: "4", title: "Internal Development & Mobility", weight: 20, score: null, result: "Pending review", icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
+  { number: "1", title: "Training Completion Rate", weight: 25, score: 90, result: "90.2% company completion", detailId: "training-completion-detail", icon: GraduationCap, color: "#2563eb", question: "Are employees completing the training assigned to them?", measures: ["Company completion rate", "Completion rate by location", "Assigned versus completed training", "Locations requiring follow-up"] },
+  { number: "2", title: "Workforce Age Distribution", weight: 30, score: null, result: "205 employees reviewed", detailId: "workforce-age-detail", icon: UsersRound, color: "#7c3aed", question: "Does Royal have a sustainable age mix and a plan to transfer knowledge in critical roles?", measures: ["Company age distribution", "Median workforce age", "Employees age 60 and older", "Critical-role aging exposure"] },
+  { number: "3", title: "Management & Technical Bench Strength", weight: 25, score: null, result: "Pending review", detailId: "bench-strength-detail", icon: Network, color: "#059669", question: "Does Royal have the next level of management and technical capability ready?", measures: ["Management coverage", "Experienced technician capacity", "Apprentice-to-technician pipeline", "Single-person dependency risk"] },
+  { number: "4", title: "Internal Development & Mobility", weight: 20, score: null, result: "Pending review", detailId: "internal-development-detail", icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
 ];
 
 const trainingCompletionByLocation = [
@@ -28,6 +28,7 @@ const ageBands = [
   { label: "55–64", count: 39, share: 19.0 },
   { label: "65+", count: 14, share: 6.8 },
 ];
+const ageBarColors = ["#38bdf8", "#22c55e", "#14b8a6", "#6366f1", "#f59e0b", "#f97316"];
 
 const criticalRoleAgeRows = [
   ["Charles Vogel", 71, "Truck Upfit Specialist", "Grand Rapids", "High-skill technical"],
@@ -88,13 +89,14 @@ export default function TalentReadinessAssessment() {
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   {component.measures.map((measure) => <div className="flex items-start gap-2 text-sm text-slate-600" key={measure}><span className="mt-1 font-black" style={{ color: component.color }}>•</span><span>{measure}</span></div>)}
                 </div>
+                <a className="mt-5 inline-flex items-center gap-2 text-sm font-black hover:underline" href={`#${component.detailId}`} style={{ color: component.color }}>View details <span aria-hidden="true">→</span></a>
               </article>
             );
           })}
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-3xl border border-blue-200 bg-white shadow-sm">
+      <section className="scroll-mt-6 overflow-hidden rounded-3xl border border-blue-200 bg-white shadow-sm" id="training-completion-detail">
         <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-cyan-800 px-7 py-6 text-white">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -148,7 +150,7 @@ export default function TalentReadinessAssessment() {
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <section className="scroll-mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm" id="workforce-age-detail">
         <div className="bg-gradient-to-r from-indigo-950 to-slate-900 px-7 py-6 text-white">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div><p className="text-xs font-black uppercase tracking-[0.15em] text-cyan-300">2026 workforce profile</p><h2 className="mt-1 text-2xl font-black">Workforce Age Distribution &amp; Critical-Role Aging Risk</h2></div>
@@ -157,8 +159,22 @@ export default function TalentReadinessAssessment() {
           <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-200">The review covers 205 employees as of December 31, 2026. Age is used to identify succession, knowledge-transfer, and workforce-continuity needs. It is not used to make employment decisions.</p>
         </div>
         <div className="p-7">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            {ageBands.map((band) => <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center" key={band.label}><p className="text-xs font-black uppercase tracking-wide text-slate-500">{band.label}</p><p className="mt-3 text-3xl font-black text-slate-950">{band.count}</p><p className="mt-1 text-xs font-bold text-indigo-700">{band.share.toFixed(1)}%</p></div>)}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
+            <div className="mb-5 flex items-end justify-between gap-4"><div><h3 className="text-base font-black text-slate-950">Employee age distribution</h3><p className="mt-1 text-xs text-slate-500">Percentage of 205 employees</p></div><p className="text-xs font-bold text-slate-500">Scale: 0%–30%</p></div>
+            <div className="space-y-4">
+              {ageBands.map((band, index) => (
+                <div className="grid grid-cols-[72px_minmax(0,1fr)_76px] items-center gap-3 sm:grid-cols-[90px_minmax(0,1fr)_96px]" key={band.label}>
+                  <p className="text-xs font-black text-slate-700 sm:text-sm">{band.label}</p>
+                  <div className="relative h-9 overflow-hidden rounded-lg bg-white shadow-inner">
+                    <div className="absolute inset-y-0 left-1/3 border-l border-dashed border-slate-300" />
+                    <div className="absolute inset-y-0 left-2/3 border-l border-dashed border-slate-300" />
+                    <div className="relative flex h-full items-center justify-end rounded-lg px-3 text-xs font-black text-white" style={{ backgroundColor: ageBarColors[index], width: `${band.share / 30 * 100}%`, minWidth: "54px" }}>{band.share.toFixed(1)}%</div>
+                  </div>
+                  <p className="text-right text-sm font-black text-slate-950">{band.count} <span className="text-[10px] font-bold text-slate-500">employees</span></p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 grid grid-cols-[72px_minmax(0,1fr)_76px] gap-3 sm:grid-cols-[90px_minmax(0,1fr)_96px]"><span /><div className="flex justify-between text-[10px] font-bold text-slate-400"><span>0%</span><span>10%</span><span>20%</span><span>30%</span></div><span /></div>
           </div>
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             <div className="rounded-2xl border border-slate-200 p-5"><div className="flex items-center gap-3"><UsersRound className="h-5 w-5 text-indigo-600" /><p className="text-sm font-black text-slate-900">Median workforce age</p></div><p className="mt-4 text-3xl font-black text-slate-950">45</p><p className="mt-1 text-xs font-semibold text-slate-500">Company median</p></div>
@@ -176,6 +192,24 @@ export default function TalentReadinessAssessment() {
               </table>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="scroll-mt-6 rounded-3xl border border-emerald-200 bg-white p-7 shadow-sm" id="bench-strength-detail">
+        <p className="text-xs font-black uppercase tracking-[0.15em] text-emerald-700">Component 3 detail</p>
+        <h2 className="mt-1 text-2xl font-black text-slate-950">Management &amp; Technical Bench Strength</h2>
+        <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-600">This section will combine management coverage, experienced technician capacity, the apprentice-to-technician pipeline, and single-person dependency risk. Employee and job-title populations are available; successor readiness, technical skill coverage, and backup assignments still require management input before a score is assigned.</p>
+        <div className="mt-5 grid gap-3 md:grid-cols-4">
+          {["Management coverage", "Experienced technician capacity", "Apprentice pipeline", "Single-person dependencies"].map((label) => <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4" key={label}><p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p><p className="mt-3 text-xl font-black text-slate-400">Pending review</p></div>)}
+        </div>
+      </section>
+
+      <section className="scroll-mt-6 rounded-3xl border border-amber-200 bg-white p-7 shadow-sm" id="internal-development-detail">
+        <p className="text-xs font-black uppercase tracking-[0.15em] text-amber-700">Component 4 detail</p>
+        <h2 className="mt-1 text-2xl font-black text-slate-950">Internal Development &amp; Mobility</h2>
+        <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-600">The 2026 employment-change records will be classified into promotions, expanded responsibility, internal transfers, and other changes. The detailed employee list and scoring result will appear here after the promotion classification is confirmed.</p>
+        <div className="mt-5 grid gap-3 md:grid-cols-4">
+          {["Internal promotions", "Expanded responsibility", "Internal transfers", "Critical roles filled internally"].map((label) => <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4" key={label}><p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p><p className="mt-3 text-xl font-black text-slate-400">Pending review</p></div>)}
         </div>
       </section>
 
