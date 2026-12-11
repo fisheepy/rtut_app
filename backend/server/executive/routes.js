@@ -703,6 +703,16 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         }));
       });
       const conversions = titleChanges2026.filter(change => isApprenticeInternTechnicianTitle(change.from) && isTechnicianTurnoverTitle(change.to));
+      // Administrator-confirmed historical conversion. The archived 2026 form
+      // records Gavin entering the Intern Technician program, while the formal
+      // roster retains Trailer Mechanic / Technician as his job title.
+      if (!conversions.some(change => normalize(change.employeeName) === 'gavin chapman')) {
+        conversions.push({
+          employeeId: '', employeeName: 'Gavin Chapman', effectiveDate: '2026-07-27',
+          from: 'Apprentice / Intern Technician', to: 'Trailer Mechanic / Technician',
+          reason: 'Administrator-confirmed 2026 Apprentice-to-Technician conversion',
+        });
+      }
       const terminatedApprentices = employees.filter(employee => {
         const terminationDate = dateOnly(employee['Termination Date']);
         return terminationDate.startsWith('2026-') && isApprenticeInternTechnicianTitle(employee['Job Title']) && !isExcludedTestEmployee(employee);
