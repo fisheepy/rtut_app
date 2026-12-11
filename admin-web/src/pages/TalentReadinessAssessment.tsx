@@ -1,10 +1,19 @@
+import { useEffect, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, GraduationCap, Network, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
+import { api } from "../shared/api";
 
-const components = [
+type BenchStrength = {
+  overallScore: number;
+  organization: { score: number; activeEmployees: number; managers: number; managementShare: number; administrativeSupport: number; administrativeShare: number; averageDirectReports: number; definition: string; managerList: Array<{name:string;jobTitle:string;location:string;directReports:number}>; administrativeList: Array<{name:string;jobTitle:string;location:string}> };
+  technicianCapacity: { score:number; technicians:number; apprentices:number; medianAge:number|null; ageKnown:number; age60plus:number; age60plusShare:number; locationsWithFewerThanThree:number; definition:string; locations:Array<{location:string;technicians:number;apprentices:number;medianAge:number|null;ageKnown:number;age60plusShare:number;ageBands:{under35:number;age35to49:number;age50to59:number;age60plus:number}}> };
+  apprenticePipeline: { score:number; conversions:number; currentApprentices:number; terminatedApprentices:number; pipelinePopulation:number; conversionRate:number; definition:string; conversionRecords:Array<{employeeName:string;effectiveDate:string;from:string;to:string}> };
+};
+
+const baseComponents = [
   { number: "1", title: "Training Completion Rate", weight: 25, score: 90, result: "90.2% company completion", detailId: "training-completion-detail", icon: GraduationCap, color: "#2563eb", question: "Are employees completing the training assigned to them?", measures: ["Company completion rate", "Completion rate by location", "Assigned versus completed training", "Locations requiring follow-up"] },
   { number: "2", title: "Workforce Age Distribution", weight: 30, score: 80, result: "Median age 45 · 15.1% age 60+", detailId: "workforce-age-detail", icon: UsersRound, color: "#7c3aed", question: "Does Royal have a sustainable age mix and a plan to transfer knowledge in critical roles?", measures: ["Company age distribution", "Median workforce age", "Employees age 60 and older", "Critical-role aging exposure"] },
-  { number: "3", title: "Management & Technical Bench Strength", weight: 25, score: null, result: "Pending review", detailId: "bench-strength-detail", icon: Network, color: "#059669", question: "Does Royal have the next level of management and technical capability ready?", measures: ["Management coverage", "Experienced technician capacity", "Apprentice-to-technician pipeline", "Single-person dependency risk"] },
+  { number: "3", title: "Management & Technical Bench Strength", weight: 25, score: null as number | null, result: "Pending review", detailId: "bench-strength-detail", icon: Network, color: "#059669", question: "Does Royal have the right organizational balance, technician capacity, and apprentice development pipeline?", measures: ["Management and administrative support mix", "Technician capacity by location", "Technician age mix", "Apprentice-to-Technician development"] },
   { number: "4", title: "Internal Development & Mobility", weight: 20, score: null, result: "Pending review", detailId: "internal-development-detail", icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
 ];
 
@@ -47,6 +56,18 @@ const criticalRoleAgeRows = [
 ] as const;
 
 export default function TalentReadinessAssessment() {
+  const [benchStrength, setBenchStrength] = useState<BenchStrength | null>(null);
+  const [benchError, setBenchError] = useState("");
+  useEffect(() => {
+    api.get<BenchStrength>("/executive/annual-assessment/2026/talent-readiness/bench-strength")
+      .then((response) => setBenchStrength(response.data))
+      .catch((error) => setBenchError(error instanceof Error ? error.message : "Unable to load the analysis."));
+  }, []);
+  const components = baseComponents.map(component => component.number === "3" && benchStrength ? {
+    ...component,
+    score: benchStrength.overallScore,
+    result: `${benchStrength.technicianCapacity.technicians} technicians · ${benchStrength.apprenticePipeline.conversions} documented conversions`,
+  } : component);
   return (
     <div className="flex flex-col gap-7">
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-cyan-950 to-blue-950 px-7 py-9 text-white shadow-xl">
@@ -209,12 +230,49 @@ export default function TalentReadinessAssessment() {
         </div>
       </section>
 
-      <section className="scroll-mt-6 rounded-3xl border border-emerald-200 bg-white p-7 shadow-sm" id="bench-strength-detail">
-        <p className="text-xs font-black uppercase tracking-[0.15em] text-emerald-700">Component 3 detail</p>
-        <h2 className="mt-1 text-2xl font-black text-slate-950">Management &amp; Technical Bench Strength</h2>
-        <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-600">This section will combine management coverage, experienced technician capacity, the apprentice-to-technician pipeline, and single-person dependency risk. Employee and job-title populations are available; successor readiness, technical skill coverage, and backup assignments still require management input before a score is assigned.</p>
-        <div className="mt-5 grid gap-3 md:grid-cols-4">
-          {["Management coverage", "Experienced technician capacity", "Apprentice pipeline", "Single-person dependencies"].map((label) => <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4" key={label}><p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p><p className="mt-3 text-xl font-black text-slate-400">Pending review</p></div>)}
+      <section className="scroll-mt-6 overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-sm" id="bench-strength-detail">
+        <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-800 px-7 py-6 text-white">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div><p className="text-xs font-black uppercase tracking-[0.15em] text-emerald-200">Component 3 detail</p><h2 className="mt-1 text-2xl font-black">Management &amp; Technical Bench Strength</h2><p className="mt-2 max-w-4xl text-sm leading-6 text-emerald-100">Three measures review organizational structure, technician capacity and age mix, and the documented Apprentice-to-Technician pipeline.</p></div>
+            {benchStrength && <div className="rounded-2xl border border-white/20 bg-white/10 px-6 py-4 text-right"><p className="text-[10px] font-black uppercase tracking-wide text-emerald-200">Component score</p><p className="mt-1 text-4xl font-black">{benchStrength.overallScore} / 100</p></div>}
+          </div>
+        </div>
+        <div className="p-7">
+          {benchError && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800">{benchError}</div>}
+          {!benchStrength && !benchError && <div className="rounded-2xl bg-slate-50 p-6 text-sm font-bold text-slate-500">Loading the 2026 organization and technician analysis…</div>}
+          {benchStrength && <div className="space-y-7">
+            <div className="grid gap-4 lg:grid-cols-3">
+              {[
+                ["1 · Organization Structure Balance", "35% weight", benchStrength.organization.score, `${benchStrength.organization.managementShare.toFixed(1)}% management · ${benchStrength.organization.administrativeShare.toFixed(1)}% administrative support`],
+                ["2 · Technician Capacity & Age Mix", "40% weight", benchStrength.technicianCapacity.score, `${benchStrength.technicianCapacity.technicians} experienced technicians · median age ${benchStrength.technicianCapacity.medianAge ?? "—"}`],
+                ["3 · Apprentice-to-Technician Development", "25% weight", benchStrength.apprenticePipeline.score, `${benchStrength.apprenticePipeline.conversions} documented conversions · ${benchStrength.apprenticePipeline.currentApprentices} current apprentices`],
+              ].map(([title, weight, score, result]) => <article className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5" key={String(title)}><p className="text-xs font-black uppercase tracking-wide text-emerald-700">{title}</p><p className="mt-3 text-3xl font-black text-emerald-950">{score} / 100</p><p className="mt-1 text-xs font-black text-emerald-700">{weight}</p><p className="mt-4 text-sm font-bold leading-6 text-slate-700">{result}</p></article>)}
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 p-5">
+              <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-wide text-emerald-700">Organization structure</p><h3 className="mt-1 text-xl font-black text-slate-950">Management and Administrative Support Mix</h3></div><p className="text-sm font-black text-emerald-800">{benchStrength.organization.activeEmployees} active / leave employees reviewed</p></div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">Management-level positions</p><p className="mt-2 text-2xl font-black">{benchStrength.organization.managers}</p><p className="text-xs font-bold text-emerald-700">{benchStrength.organization.managementShare.toFixed(1)}% of workforce</p></div>
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">Average direct reports</p><p className="mt-2 text-2xl font-black">{benchStrength.organization.averageDirectReports.toFixed(1)}</p><p className="text-xs font-bold text-slate-500">per identified manager</p></div>
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">Administrative support</p><p className="mt-2 text-2xl font-black">{benchStrength.organization.administrativeSupport}</p><p className="text-xs font-bold text-emerald-700">{benchStrength.organization.administrativeShare.toFixed(1)}% of workforce</p></div>
+                <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">Structure assessment</p><p className="mt-2 text-2xl font-black text-emerald-800">{benchStrength.organization.score >= 85 ? "Balanced" : benchStrength.organization.score >= 75 ? "Review" : "Priority Review"}</p><p className="text-xs font-bold text-slate-500">based on workforce mix and span</p></div>
+              </div>
+              <p className="mt-4 text-xs leading-5 text-slate-500">{benchStrength.organization.definition}</p>
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-slate-200">
+              <div className="bg-slate-100 px-5 py-4"><h3 className="text-xl font-black text-slate-950">Technician Capacity and Age Mix by Location</h3><p className="mt-1 text-xs leading-5 text-slate-600">Age bands apply to experienced technicians. Apprentices are shown separately.</p></div>
+              <div className="overflow-x-auto"><table className="min-w-[980px] w-full border-collapse text-left text-sm"><thead className="bg-white text-[10px] font-black uppercase tracking-wide text-slate-500"><tr>{["Location","Experienced Techs","Apprentices","Under 35","35–49","50–59","60+","Median Age","60+ Share"].map(header=><th className="px-4 py-3" key={header}>{header}</th>)}</tr></thead><tbody className="divide-y divide-slate-200">{benchStrength.technicianCapacity.locations.map(row=><tr className="bg-white" key={row.location}><td className="px-4 py-3 font-black text-slate-950">{row.location}</td><td className="px-4 py-3 font-black text-emerald-800">{row.technicians}</td><td className="px-4 py-3 font-bold text-blue-700">{row.apprentices}</td><td className="px-4 py-3">{row.ageBands.under35}</td><td className="px-4 py-3">{row.ageBands.age35to49}</td><td className="px-4 py-3">{row.ageBands.age50to59}</td><td className="px-4 py-3">{row.ageBands.age60plus}</td><td className="px-4 py-3 font-bold">{row.medianAge ?? "—"}</td><td className="px-4 py-3 font-bold">{row.age60plusShare.toFixed(1)}%</td></tr>)}</tbody></table></div>
+              <div className="border-t border-slate-200 bg-slate-50 px-5 py-4 text-xs leading-5 text-slate-600">{benchStrength.technicianCapacity.definition} {benchStrength.technicianCapacity.locationsWithFewerThanThree} location(s) currently have fewer than three experienced technicians.</div>
+            </div>
+
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+              <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-wide text-amber-700">2026 development pipeline</p><h3 className="mt-1 text-xl font-black text-amber-950">Apprentice-to-Technician Conversion</h3></div><div className="text-right"><p className="text-3xl font-black text-amber-950">{benchStrength.apprenticePipeline.conversionRate.toFixed(1)}%</p><p className="text-xs font-bold text-amber-700">documented conversion rate</p></div></div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-white p-4"><p className="text-xs font-bold text-slate-500">Converted in 2026</p><p className="mt-2 text-2xl font-black">{benchStrength.apprenticePipeline.conversions}</p></div><div className="rounded-xl bg-white p-4"><p className="text-xs font-bold text-slate-500">Current apprentices</p><p className="mt-2 text-2xl font-black">{benchStrength.apprenticePipeline.currentApprentices}</p></div><div className="rounded-xl bg-white p-4"><p className="text-xs font-bold text-slate-500">2026 apprentice departures</p><p className="mt-2 text-2xl font-black">{benchStrength.apprenticePipeline.terminatedApprentices}</p></div></div>
+              {benchStrength.apprenticePipeline.conversionRecords.length > 0 ? <div className="mt-5 overflow-x-auto"><table className="min-w-[720px] w-full text-left text-sm"><thead className="text-[10px] font-black uppercase tracking-wide text-amber-800"><tr><th className="px-3 py-2">Employee</th><th className="px-3 py-2">Effective Date</th><th className="px-3 py-2">From</th><th className="px-3 py-2">To</th></tr></thead><tbody>{benchStrength.apprenticePipeline.conversionRecords.map((row,index)=><tr className="border-t border-amber-200" key={`${row.employeeName}-${index}`}><td className="px-3 py-3 font-black">{row.employeeName}</td><td className="px-3 py-3">{row.effectiveDate}</td><td className="px-3 py-3">{row.from}</td><td className="px-3 py-3">{row.to}</td></tr>)}</tbody></table></div> : <p className="mt-5 rounded-xl border border-amber-200 bg-white p-4 text-sm font-bold leading-6 text-amber-950">No 2026 employment-change record currently documents an Apprentice or Intern Technician moving to an experienced Technician / Upfitter title.</p>}
+              <p className="mt-4 text-xs leading-5 text-amber-900">{benchStrength.apprenticePipeline.definition}</p>
+            </div>
+          </div>}
         </div>
       </section>
 

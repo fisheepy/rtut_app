@@ -6,6 +6,7 @@ const { answerWithSmartAi } = require('./smartAi');
 const TURNOVER_Q3_2026_EMPLOYEE_BASE = require('./turnoverQ3EmployeeBase.json');
 const { findEmployeeMatches } = require('./employeeMatcher');
 const { ensureNovemberSalaryEmploymentChanges } = require('../hrPlatform/novemberSalaryBackfill');
+const AGE_ROSTER_2026 = require('./ageRoster2026.json');
 
 const clean = value => value == null ? '' : String(value).trim();
 const normalize = value => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -215,6 +216,20 @@ const scoreByUpperBounds = (value, bands) => {
   return bands[bands.length - 1]?.[1] || 0;
 };
 const isManagementTitle = value => /\b(manager|director|chief|president|vice president|vp|ceo|coo|cfo|clo)\b/i.test(clean(value));
+const ageOnDate = (birthDate, asOf = '2026-12-31') => {
+  const birth = dateOnly(birthDate);
+  if (!birth) return null;
+  const [by, bm, bd] = birth.split('-').map(Number);
+  const [ay, am, ad] = asOf.split('-').map(Number);
+  return ay - by - (am < bm || (am === bm && ad < bd) ? 1 : 0);
+};
+const median = values => {
+  const sorted = values.filter(Number.isFinite).sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2 * 10) / 10;
+};
+const percent = (count, total) => total ? Math.round(count / total * 1000) / 10 : 0;
 const isPreEmploymentCancellation = employee => {
   const hireDate = employeeHireDate(employee);
   const terminationDate = dateOnly(employee?.['Termination Date']);
@@ -602,6 +617,131 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     } catch (error) {
       console.error('Workforce Stability assessment failed:', error);
       return res.status(500).json({ error: 'Unable to build the Workforce Stability analysis.' });
+    } finally {
+      await client.close().catch(() => {});
+    }
+  });
+
+  router.get('/annual-assessment/2026/talent-readiness/bench-strength', async (req, res) => {
+    if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
+      return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
+    }
+    const client = createClient();
+    try {
+      await client.connect();
+      const db = client.db(databaseName);
+      const [employees, employmentChanges] = await Promise.all([
+        db.collection('employees').find({}).toArray(),
+        db.collection('employee_hr_employment_change').find({}).toArray(),
+      ]);
+      const active = employees.filter(employee => {
+        const status = normalize(employee['Position Status']);
+        return !isExcludedTestEmployee(employee) && !isPreEmploymentCancellation(employee) && !isTerminated(employee)
+          && (!status || ['active', 'leave'].includes(status));
+      });
+      const activeNames = new Set(active.map(employee => normalize(employeeName(employee))));
+      const directReportCount = new Map();
+      active.forEach(employee => {
+        const supervisor = normalize([clean(employee['Supervisor First Name']), clean(employee['Supervisor Last Name'])].filter(Boolean).join(' '));
+        if (supervisor && activeNames.has(supervisor)) directReportCount.set(supervisor, (directReportCount.get(supervisor) || 0) + 1);
+      });
+      const managers = active.filter(employee => directReportCount.has(normalize(employeeName(employee))));
+      const administrativeSupport = active.filter(employee => {
+        const nameKey = normalize(employeeName(employee));
+        const department = normalize(employee['Home Department'] || employee.Department);
+        const title = normalize(employee['Job Title']);
+        return !directReportCount.has(nameKey) && (department === 'office admin' || department.includes('office admin'))
+          && !/(cleaner|maintenance|janitor|custod)/.test(title);
+      });
+      const averageSpan = managers.length ? Math.round([...directReportCount.values()].reduce((sum, value) => sum + value, 0) / managers.length * 10) / 10 : 0;
+      const managementShare = percent(managers.length, active.length);
+      const administrativeShare = percent(administrativeSupport.length, active.length);
+      const organizationScore = managementShare >= 7 && managementShare <= 15 && administrativeShare <= 18 && averageSpan >= 4
+        ? 90 : managementShare >= 5 && managementShare <= 18 && administrativeShare <= 22 ? 80 : 65;
+
+      const ageByName = new Map(AGE_ROSTER_2026.map(row => [normalize(row.name), ageOnDate(row.birthDate)]));
+      const technicianRows = active.filter(employee => isTechnicianTurnoverTitle(employee['Job Title'])).map(employee => ({
+        name: employeeName(employee),
+        jobTitle: clean(employee['Job Title']),
+        location: canonicalTurnoverLocation(employee.Location),
+        age: ageByName.get(normalize(employeeName(employee))) ?? null,
+      }));
+      const apprenticeRows = active.filter(employee => isApprenticeInternTechnicianTitle(employee['Job Title'])).map(employee => ({
+        name: employeeName(employee),
+        jobTitle: clean(employee['Job Title']),
+        location: canonicalTurnoverLocation(employee.Location),
+        age: ageByName.get(normalize(employeeName(employee))) ?? null,
+      }));
+      const technicianLocations = [...new Set([...technicianRows, ...apprenticeRows].map(row => row.location))].sort().map(location => {
+        const technicians = technicianRows.filter(row => row.location === location);
+        const apprentices = apprenticeRows.filter(row => row.location === location);
+        const ages = technicians.map(row => row.age).filter(Number.isFinite);
+        const ageBands = {
+          under35: ages.filter(age => age < 35).length,
+          age35to49: ages.filter(age => age >= 35 && age <= 49).length,
+          age50to59: ages.filter(age => age >= 50 && age <= 59).length,
+          age60plus: ages.filter(age => age >= 60).length,
+        };
+        return {
+          location, technicians: technicians.length, apprentices: apprentices.length,
+          medianAge: median(ages), ageKnown: ages.length, age60plusShare: percent(ageBands.age60plus, ages.length),
+          ageBands, members: technicians, apprenticeMembers: apprentices,
+        };
+      });
+      const locationsWithFewerThanThree = technicianLocations.filter(row => row.technicians < 3).length;
+      const technicianAges = technicianRows.map(row => row.age).filter(Number.isFinite);
+      const technician60plus = technicianAges.filter(age => age >= 60).length;
+      const technician60plusShare = percent(technician60plus, technicianAges.length);
+      const technicianScore = Math.max(55, 100 - locationsWithFewerThanThree * 5 - (technician60plusShare > 20 ? 10 : technician60plusShare > 12 ? 5 : 0));
+
+      const titleChanges2026 = employmentChanges.flatMap(record => {
+        const effectiveDate = dateOnly(record.effectiveDate);
+        if (!effectiveDate.startsWith('2026-')) return [];
+        return (Array.isArray(record.changes) ? record.changes : []).filter(change => normalize(change?.field) === 'job title').map(change => ({
+          employeeId: clean(record.employeeId), employeeName: clean(record.employeeName), effectiveDate,
+          from: clean(change.from), to: clean(change.to), reason: clean(record.reason),
+        }));
+      });
+      const conversions = titleChanges2026.filter(change => isApprenticeInternTechnicianTitle(change.from) && isTechnicianTurnoverTitle(change.to));
+      const terminatedApprentices = employees.filter(employee => {
+        const terminationDate = dateOnly(employee['Termination Date']);
+        return terminationDate.startsWith('2026-') && isApprenticeInternTechnicianTitle(employee['Job Title']) && !isExcludedTestEmployee(employee);
+      }).map(employee => ({ name: employeeName(employee), jobTitle: clean(employee['Job Title']), location: canonicalTurnoverLocation(employee.Location), terminationDate: dateOnly(employee['Termination Date']), terminationType: clean(employee['Termination Type']) || 'Not Recorded' }));
+      const pipelinePopulation = apprenticeRows.length + conversions.length + terminatedApprentices.length;
+      const conversionRate = percent(conversions.length, pipelinePopulation);
+      const apprenticeScore = conversions.length === 0 ? 60 : conversionRate >= 40 ? 95 : conversionRate >= 25 ? 85 : conversionRate >= 10 ? 75 : 65;
+      const overallScore = Math.round(organizationScore * 0.35 + technicianScore * 0.40 + apprenticeScore * 0.25);
+
+      return res.json({
+        asOf: '2026-12-31', overallScore,
+        organization: {
+          score: organizationScore, activeEmployees: active.length, managers: managers.length, managementShare,
+          administrativeSupport: administrativeSupport.length, administrativeShare, averageDirectReports: averageSpan,
+          managerList: managers.map(employee => ({ name: employeeName(employee), jobTitle: clean(employee['Job Title']), location: canonicalTurnoverLocation(employee.Location), directReports: directReportCount.get(normalize(employeeName(employee))) || 0 })),
+          administrativeList: administrativeSupport.map(employee => ({ name: employeeName(employee), jobTitle: clean(employee['Job Title']), location: canonicalTurnoverLocation(employee.Location) })),
+          definition: 'Management-level positions are current employees with at least one active or leave-status direct report. Administrative support is the non-management Office/Admin population, excluding cleaner and maintenance roles.',
+        },
+        technicianCapacity: {
+          score: technicianScore, technicians: technicianRows.length, apprentices: apprenticeRows.length,
+          medianAge: median(technicianAges), ageKnown: technicianAges.length, age60plus: technician60plus,
+          age60plusShare: technician60plusShare, locationsWithFewerThanThree, locations: technicianLocations,
+          definition: 'Experienced Technician combines Trailer Mechanic / Technician, Truck Upfit Specialist, Sr. Upfit Specialist, and Van Upfitter. Apprentice and Intern Technician roles are shown separately.',
+        },
+        apprenticePipeline: {
+          score: apprenticeScore, conversions: conversions.length, currentApprentices: apprenticeRows.length,
+          terminatedApprentices: terminatedApprentices.length, pipelinePopulation, conversionRate,
+          conversionRecords: conversions, currentApprenticeMembers: apprenticeRows, terminatedApprenticeMembers: terminatedApprentices,
+          definition: 'A conversion is counted only when a 2026 employment-change record explicitly moves an employee from an Apprentice or Intern Technician title to an experienced Technician / Upfitter title.',
+        },
+        scoring: [
+          { label: 'Organization Structure Balance', weight: 35, score: organizationScore },
+          { label: 'Technician Capacity & Age Mix', weight: 40, score: technicianScore },
+          { label: 'Apprentice-to-Technician Development', weight: 25, score: apprenticeScore },
+        ],
+      });
+    } catch (error) {
+      console.error('Management & Technical Bench Strength analysis failed:', error);
+      return res.status(500).json({ error: 'Unable to build the Management & Technical Bench Strength analysis.' });
     } finally {
       await client.close().catch(() => {});
     }
