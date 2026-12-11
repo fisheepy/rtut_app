@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, GraduationCap, Network, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, GraduationCap, Network, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const components = [
@@ -179,9 +179,6 @@ export default function TalentReadinessAssessment() {
         </div>
       </section>
 
-      <section className="rounded-3xl border border-indigo-200 bg-indigo-50 p-7">
-        <div className="flex items-start gap-4"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-700 text-white"><ArrowRight className="h-5 w-5" /></div><div><h2 className="text-lg font-black text-indigo-950">Next review</h2><p className="mt-2 text-sm leading-6 text-indigo-900">Confirm the remaining scoring components, connect available birth-date data, and then establish scoring standards before publishing a Talent Readiness score.</p></div></div>
-      </section>
     </div>
   );
 }
