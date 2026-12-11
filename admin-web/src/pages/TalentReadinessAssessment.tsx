@@ -2,10 +2,10 @@ import { ArrowLeft, ArrowRight, BriefcaseBusiness, GraduationCap, Network, Shiel
 import { Link } from "react-router-dom";
 
 const components = [
-  { number: "1", title: "Training Completion Rate", weight: 25, icon: GraduationCap, color: "#2563eb", question: "Are employees completing the training assigned to them?", measures: ["Company completion rate", "Completion rate by location", "Assigned versus completed training", "Locations requiring follow-up"] },
-  { number: "2", title: "Critical-Position Coverage", weight: 30, icon: ShieldCheck, color: "#7c3aed", question: "Can Royal maintain continuity when a manager or critical specialist leaves?", measures: ["Open critical positions", "Roles with a confirmed successor", "Average vacancy duration", "Cancelled or consolidated roles separated"] },
-  { number: "3", title: "Management & Technical Bench Strength", weight: 25, icon: Network, color: "#059669", question: "Does Royal have the next level of management and technical capability ready?", measures: ["Management coverage", "Experienced technician capacity", "Apprentice-to-technician pipeline", "Single-person dependency risk"] },
-  { number: "4", title: "Internal Development & Mobility", weight: 20, icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
+  { number: "1", title: "Training Completion Rate", weight: 25, score: 90, result: "90.2% company completion", icon: GraduationCap, color: "#2563eb", question: "Are employees completing the training assigned to them?", measures: ["Company completion rate", "Completion rate by location", "Assigned versus completed training", "Locations requiring follow-up"] },
+  { number: "2", title: "Critical-Position Coverage", weight: 30, score: null, result: "Pending review", icon: ShieldCheck, color: "#7c3aed", question: "Can Royal maintain continuity when a manager or critical specialist leaves?", measures: ["Open critical positions", "Roles with a confirmed successor", "Average vacancy duration", "Cancelled or consolidated roles separated"] },
+  { number: "3", title: "Management & Technical Bench Strength", weight: 25, score: null, result: "Pending review", icon: Network, color: "#059669", question: "Does Royal have the next level of management and technical capability ready?", measures: ["Management coverage", "Experienced technician capacity", "Apprentice-to-technician pipeline", "Single-person dependency risk"] },
+  { number: "4", title: "Internal Development & Mobility", weight: 20, score: null, result: "Pending review", icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
 ];
 
 const trainingCompletionByLocation = [
@@ -57,6 +57,10 @@ export default function TalentReadinessAssessment() {
                   </div>
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-slate-500">Proposed weight {component.weight}%</span>
                 </div>
+                <div className="mt-5 flex items-end justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+                  <div><p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Current result</p><p className="mt-1 text-sm font-black text-slate-900">{component.result}</p></div>
+                  <div className="text-right"><p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Score</p><p className="mt-1 text-2xl font-black" style={{ color: component.score == null ? "#94a3b8" : component.color }}>{component.score == null ? "Pending" : `${component.score} / 100`}</p></div>
+                </div>
                 <p className="mt-5 rounded-xl bg-slate-50 px-4 py-3 text-sm font-bold leading-6 text-slate-800">{component.question}</p>
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   {component.measures.map((measure) => <div className="flex items-start gap-2 text-sm text-slate-600" key={measure}><span className="mt-1 font-black" style={{ color: component.color }}>•</span><span>{measure}</span></div>)}
@@ -103,6 +107,21 @@ export default function TalentReadinessAssessment() {
             </table>
           </div>
           <p className="mt-4 text-xs font-semibold leading-5 text-slate-500">The location view uses the 2026 Monthly Training Scorecard supplied through December 10. It presents the year-to-date completion result by location rather than separate monthly results.</p>
+          <div className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><p className="text-xs font-black uppercase tracking-[0.14em] text-blue-700">Training completion score</p><h3 className="mt-1 text-xl font-black text-blue-950">90 / 100 · Strong</h3></div>
+              <p className="text-sm font-bold text-blue-900">90.2% company completion</p>
+            </div>
+            <div className="mt-4 grid gap-2 text-xs font-bold text-slate-700 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="rounded-lg bg-white px-3 py-2">98–100% = 100</div>
+              <div className="rounded-lg bg-white px-3 py-2">95–97.9% = 95</div>
+              <div className="rounded-lg border-2 border-blue-500 bg-white px-3 py-2 text-blue-900">90–94.9% = 90</div>
+              <div className="rounded-lg bg-white px-3 py-2">85–89.9% = 80</div>
+              <div className="rounded-lg bg-white px-3 py-2">75–84.9% = 70</div>
+              <div className="rounded-lg bg-white px-3 py-2">Below 75% = 55</div>
+            </div>
+            <p className="mt-4 text-sm leading-6 text-blue-950">The company result meets the strong-performance standard. The score remains below 95 because completion varies materially by location, with Wixom and Grand Rapids requiring the most follow-up.</p>
+          </div>
         </div>
       </section>
 
