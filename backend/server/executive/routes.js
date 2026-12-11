@@ -300,7 +300,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         { minimum: 85, maximum: 100, label: 'Strong' },
       ],
       sections: [
-        { id: 'workforce-stability', title: 'Workforce Stability', weight: 25, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Company turnover versus target', 'Voluntary turnover', 'Location concentration', 'Early turnover', 'Critical-position stability'] },
+        { id: 'workforce-stability', title: 'Workforce Stability', weight: 25, status: 'Preliminary Score', dataConfidence: 'System Analysis + Myra Review', criteria: ['Company turnover versus target', 'Voluntary turnover', 'Early turnover', 'Location concentration', 'Technician retention', 'Critical-position stability'] },
         { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Required training completion', 'Orientation and onboarding readiness', 'Critical-position coverage', 'Management and technical pipeline', 'Internal development and movement'] },
         { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['External market alignment', 'Internal base-pay consistency', 'Job-title and job-family structure', 'FLSA and pay-type consistency', 'Compensation governance'] },
         { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Score Pending', dataConfidence: 'Readiness Assessment', criteria: ['Injury workflow readiness', 'Investigation and corrective-action design', 'OSHA tracking readiness', 'Cost and WC tracking readiness', 'Accident, Near Miss, and Unsafe Act readiness'] },

@@ -22,8 +22,9 @@ type Assessment = {
   subtitle: string;
   royalStandard: number;
   scoringBands: Array<{ minimum: number; maximum: number; label: string }>;
-  sections: Array<{ id: string; title: string; weight: number; status: string; dataConfidence: string; criteria: string[] }>;
+  sections: Array<{ id: string; title: string; weight: number; status: string; dataConfidence: string; criteria: string[]; score?: number; scoreLabel?: string }>;
 };
+type WorkforceScore = { preliminaryScore: number; scoreLabel: string };
 
 const sectionIcons = [UsersRound, Sparkles, TrendingUp, ShieldCheck, Building2];
 const assessmentColors = ["#1d4ed8", "#0891b2", "#7c3aed", "#059669", "#d97706"];
@@ -38,10 +39,14 @@ export default function AnnualAssessment() {
   const [state, setState] = useState<"loading" | "ready" | "denied">("loading");
 
   useEffect(() => {
-    api
-      .get<Assessment>("/executive/annual-assessment/2026")
-      .then((result) => {
-        setAssessment(result.data);
+    Promise.all([
+      api.get<Assessment>("/executive/annual-assessment/2026"),
+      api.get<WorkforceScore>("/executive/annual-assessment/2026/workforce-stability"),
+    ])
+      .then(([assessmentResult, workforceResult]) => {
+        const nextAssessment = assessmentResult.data;
+        nextAssessment.sections = nextAssessment.sections.map((section) => section.id === "workforce-stability" ? { ...section, score: workforceResult.data.preliminaryScore, scoreLabel: workforceResult.data.scoreLabel } : section);
+        setAssessment(nextAssessment);
         setState("ready");
       })
       .catch(() => setState("denied"));
@@ -65,6 +70,10 @@ export default function AnnualAssessment() {
       </div>
     );
   }
+
+  const scoredSections = assessment.sections.filter((section) => typeof section.score === "number");
+  const completedWeight = scoredSections.reduce((sum, section) => sum + section.weight, 0);
+  const completedContribution = scoredSections.reduce((sum, section) => sum + (section.score || 0) * section.weight / 100, 0);
 
   return (
     <div className="flex flex-col gap-7">
@@ -142,7 +151,7 @@ export default function AnnualAssessment() {
                   <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow-sm" style={{ backgroundColor: assessmentColors[index] }}><Icon className="h-4 w-4" /></div>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-black leading-4 text-slate-950">{section.title}</h3>
-                    <p className="mt-1 text-[10px] font-black uppercase tracking-wide text-slate-400">{section.id === "workforce-stability" ? "Open analysis" : "Score pending"}</p>
+                    <p className="mt-1 text-[10px] font-black uppercase tracking-wide text-slate-500">{typeof section.score === "number" ? `${section.score} / 100 · ${section.scoreLabel}` : "Score pending"}</p>
                   </div>
                   <span className="text-lg font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</span>
                 </div>
@@ -153,10 +162,10 @@ export default function AnnualAssessment() {
           <div className="absolute left-1/2 top-[40.5%] z-20 grid h-[158px] w-[158px] -translate-x-1/2 place-items-center rounded-full border border-white/80 bg-white/35 shadow-[0_18px_45px_rgba(15,23,42,0.24)] backdrop-blur-[2px]">
             <div className="grid h-[132px] w-[132px] place-items-center rounded-full border-[4px] border-white bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950 px-3 text-center text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_10px_24px_rgba(15,23,42,0.30)]">
               <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-300">2026 overall</p>
-                <p className="mt-1.5 text-[26px] font-black leading-none">Pending</p>
+                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-300">2026 partial result</p>
+                <p className="mt-1.5 text-[26px] font-black leading-none">{completedContribution.toFixed(1)} / {completedWeight}</p>
                 <div className="mx-auto mt-2 h-px w-12 bg-white/25" />
-                <p className="mt-1.5 text-[10px] font-bold text-slate-300">Royal Standard · {assessment.royalStandard}</p>
+                <p className="mt-1.5 text-[10px] font-bold text-slate-300">{scoredSections.length} of {assessment.sections.length} dimensions scored</p>
               </div>
             </div>
           </div>
@@ -175,9 +184,9 @@ export default function AnnualAssessment() {
             />
           </div>
           <div className="rounded-2xl bg-slate-950 p-5 text-center text-white shadow-lg">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 overall score</p>
-            <p className="mt-2 text-3xl font-black">Pending</p>
-            <p className="mt-1 text-xs font-bold text-slate-300">Royal Standard: {assessment.royalStandard}</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 partial result</p>
+            <p className="mt-2 text-3xl font-black">{completedContribution.toFixed(1)} / {completedWeight}</p>
+            <p className="mt-1 text-xs font-bold text-slate-300">{scoredSections.length} of {assessment.sections.length} dimensions scored</p>
           </div>
           {assessment.sections.map((section, index) => {
             const Icon = sectionIcons[index] || Sparkles;
@@ -187,7 +196,7 @@ export default function AnnualAssessment() {
                   <div className="flex items-center gap-3"><Icon className="h-5 w-5" style={{ color: assessmentColors[index] }} /><h3 className="text-sm font-black text-slate-950">{section.title}</h3></div>
                   <span className="text-sm font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</span>
                 </div>
-                <p className="ml-8 mt-1 text-[10px] font-black uppercase tracking-wide text-slate-400">2026 score · Pending</p>
+                <p className="ml-8 mt-1 text-[10px] font-black uppercase tracking-wide text-slate-500">2026 score · {typeof section.score === "number" ? `${section.score} / 100 · ${section.scoreLabel}` : "Pending"}</p>
               </article>
             );
           })}
@@ -204,7 +213,7 @@ export default function AnnualAssessment() {
             <p className="text-xs font-black uppercase tracking-[0.15em] text-indigo-600">Assessment chapters</p>
             <h2 className="mt-1 text-2xl font-black text-slate-950">Five dimensions of enterprise health</h2>
           </div>
-          <p className="text-sm font-semibold text-slate-500">All scores are pending review</p>
+          <p className="text-sm font-semibold text-slate-500">{scoredSections.length} of {assessment.sections.length} dimensions scored</p>
         </div>
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-6">
           {assessment.sections.map((section, index) => {
@@ -219,10 +228,10 @@ export default function AnnualAssessment() {
                 <p className="mt-2 text-2xl font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</p>
                 <div className="mt-4 rounded-xl bg-slate-50 p-4">
                   <div className="flex items-center justify-between gap-3 text-xs font-black uppercase tracking-wide">
-                    <span className="text-slate-500">2026 score</span><span className="text-slate-950">Pending / 100</span>
+                    <span className="text-slate-500">2026 score</span><span className="text-slate-950">{typeof section.score === "number" ? `${section.score} / 100` : "Pending / 100"}</span>
                   </div>
                   <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
-                    <div className="h-full w-3/4 border-r-2 border-dashed border-indigo-700 bg-transparent" />
+                    <div className={`h-full ${typeof section.score === "number" ? "bg-indigo-600" : "border-r-2 border-dashed border-indigo-700 bg-transparent"}`} style={{ width: `${typeof section.score === "number" ? section.score : 75}%` }} />
                   </div>
                   <div className="mt-2 flex justify-between text-[11px] font-bold text-slate-400"><span>0</span><span>Royal Standard 75</span><span>100</span></div>
                 </div>
