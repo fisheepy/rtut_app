@@ -1,12 +1,23 @@
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, GraduationCap, Network, ShieldCheck, Sparkles, UserRoundCheck, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, GraduationCap, Network, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const components = [
-  { number: "1", title: "Required Training Readiness", weight: 20, icon: GraduationCap, color: "#2563eb", question: "Are employees prepared with the training required for their roles?", measures: ["Assigned training completion", "Overdue training", "Completion by location and role", "Orientation completion"], note: "2026 will assess system and assignment readiness. Production training performance begins Jan. 1, 2027." },
-  { number: "2", title: "Onboarding Readiness", weight: 20, icon: UserRoundCheck, color: "#0891b2", question: "Are new employees ready to work with essential files and actions completed?", measures: ["First-day readiness", "Critical onboarding task completion", "Open tasks after 30 days", "No-start candidates identified separately"] },
-  { number: "3", title: "Critical-Position Coverage", weight: 25, icon: ShieldCheck, color: "#7c3aed", question: "Can Royal maintain continuity when a manager or critical specialist leaves?", measures: ["Open critical positions", "Roles with a confirmed successor", "Average vacancy duration", "Cancelled or consolidated roles separated"] },
-  { number: "4", title: "Management & Technical Bench Strength", weight: 20, icon: Network, color: "#059669", question: "Does Royal have the next level of management and technical capability ready?", measures: ["Management coverage", "Experienced technician capacity", "Apprentice-to-technician pipeline", "Single-person dependency risk"] },
-  { number: "5", title: "Internal Development & Mobility", weight: 15, icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
+  { number: "1", title: "Training Completion Rate", weight: 25, icon: GraduationCap, color: "#2563eb", question: "Are employees completing the training assigned to them?", measures: ["Company completion rate", "Completion rate by location", "Assigned versus completed training", "Locations requiring follow-up"] },
+  { number: "2", title: "Critical-Position Coverage", weight: 30, icon: ShieldCheck, color: "#7c3aed", question: "Can Royal maintain continuity when a manager or critical specialist leaves?", measures: ["Open critical positions", "Roles with a confirmed successor", "Average vacancy duration", "Cancelled or consolidated roles separated"] },
+  { number: "3", title: "Management & Technical Bench Strength", weight: 25, icon: Network, color: "#059669", question: "Does Royal have the next level of management and technical capability ready?", measures: ["Management coverage", "Experienced technician capacity", "Apprentice-to-technician pipeline", "Single-person dependency risk"] },
+  { number: "4", title: "Internal Development & Mobility", weight: 20, icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
+];
+
+const trainingCompletionByLocation = [
+  { location: "Cleveland", rate: 97.8 },
+  { location: "Corporate", rate: 93.1 },
+  { location: "Corporate West", rate: 85.0 },
+  { location: "Dearborn", rate: 89.1 },
+  { location: "Gaylord", rate: 100.0 },
+  { location: "Grand Rapids", rate: 84.8 },
+  { location: "Hudsonville", rate: 93.1 },
+  { location: "Warren", rate: 97.3 },
+  { location: "Wixom", rate: 72.4 },
 ];
 
 const ageBands = ["Under 25", "25–34", "35–44", "45–54", "55–64", "65+"];
@@ -31,14 +42,14 @@ export default function TalentReadinessAssessment() {
       <section>
         <div>
           <p className="text-xs font-black uppercase tracking-[0.15em] text-cyan-700">Assessment structure</p>
-          <h2 className="mt-1 text-2xl font-black text-slate-950">Five proposed scoring components</h2>
+          <h2 className="mt-1 text-2xl font-black text-slate-950">Four proposed scoring components</h2>
           <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-600">The framework separates talent capability from turnover and recruitment-process speed. Weights and scoring standards remain open for review.</p>
         </div>
         <div className="mt-5 grid gap-4 xl:grid-cols-2">
-          {components.map((component, index) => {
+          {components.map((component) => {
             const Icon = component.icon;
             return (
-              <article className={`rounded-2xl border border-slate-200 bg-white p-6 shadow-sm ${index === 2 ? "xl:col-span-2" : ""}`} key={component.title}>
+              <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm" key={component.title}>
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <div className="grid h-11 w-11 place-items-center rounded-xl text-white" style={{ backgroundColor: component.color }}><Icon className="h-6 w-6" /></div>
@@ -50,10 +61,48 @@ export default function TalentReadinessAssessment() {
                 <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   {component.measures.map((measure) => <div className="flex items-start gap-2 text-sm text-slate-600" key={measure}><span className="mt-1 font-black" style={{ color: component.color }}>•</span><span>{measure}</span></div>)}
                 </div>
-                {component.note && <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold leading-5 text-amber-900">{component.note}</p>}
               </article>
             );
           })}
+        </div>
+      </section>
+
+      <section className="overflow-hidden rounded-3xl border border-blue-200 bg-white shadow-sm">
+        <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-cyan-800 px-7 py-6 text-white">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.15em] text-cyan-200">2026 training performance</p>
+              <h2 className="mt-1 text-2xl font-black">Training Completion Rate by Location</h2>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-blue-100">One consolidated training measure is used. The assessment does not display separate monthly or training-type completion rates.</p>
+            </div>
+            <div className="rounded-2xl border border-white/20 bg-white/10 px-6 py-4 text-right">
+              <p className="text-[10px] font-black uppercase tracking-[0.14em] text-cyan-200">Company completion rate</p>
+              <p className="mt-1 text-4xl font-black">90.2%</p>
+            </div>
+          </div>
+        </div>
+        <div className="p-7">
+          <div className="overflow-hidden rounded-2xl border border-slate-200">
+            <table className="w-full border-collapse text-left">
+              <thead className="bg-slate-100 text-xs font-black uppercase tracking-wide text-slate-600">
+                <tr><th className="px-5 py-3">Location</th><th className="px-5 py-3 text-right">Training Completion Rate</th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {trainingCompletionByLocation.map((row) => (
+                  <tr className="bg-white" key={row.location}>
+                    <td className="px-5 py-3 text-sm font-bold text-slate-900">{row.location}</td>
+                    <td className="px-5 py-3">
+                      <div className="flex items-center justify-end gap-3">
+                        <div className="hidden h-2 w-36 overflow-hidden rounded-full bg-slate-100 sm:block"><div className="h-full rounded-full bg-blue-600" style={{ width: `${row.rate}%` }} /></div>
+                        <span className="w-16 text-right text-sm font-black text-slate-950">{row.rate.toFixed(1)}%</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-4 text-xs font-semibold leading-5 text-slate-500">The location view uses the 2026 Monthly Training Scorecard supplied through December 10. It presents the year-to-date completion result by location rather than separate monthly results.</p>
         </div>
       </section>
 
@@ -80,7 +129,7 @@ export default function TalentReadinessAssessment() {
       </section>
 
       <section className="rounded-3xl border border-indigo-200 bg-indigo-50 p-7">
-        <div className="flex items-start gap-4"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-700 text-white"><ArrowRight className="h-5 w-5" /></div><div><h2 className="text-lg font-black text-indigo-950">Next review</h2><p className="mt-2 text-sm leading-6 text-indigo-900">Confirm the five scoring components, determine which 2026 data can support each measure, connect available birth-date data, and then establish scoring standards before publishing a Talent Readiness score.</p></div></div>
+        <div className="flex items-start gap-4"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-indigo-700 text-white"><ArrowRight className="h-5 w-5" /></div><div><h2 className="text-lg font-black text-indigo-950">Next review</h2><p className="mt-2 text-sm leading-6 text-indigo-900">Confirm the remaining scoring components, connect available birth-date data, and then establish scoring standards before publishing a Talent Readiness score.</p></div></div>
       </section>
     </div>
   );
