@@ -151,9 +151,13 @@ export default function AnnualAssessment() {
                   <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white shadow-sm" style={{ backgroundColor: assessmentColors[index] }}><Icon className="h-4 w-4" /></div>
                   <div className="min-w-0 flex-1">
                     <h3 className="text-sm font-black leading-4 text-slate-950">{section.title}</h3>
-                    <p className="mt-1 text-[10px] font-black uppercase tracking-wide text-slate-500">{typeof section.score === "number" ? `${section.score} / 100 · ${section.scoreLabel}` : "Score pending"}</p>
+                    <div className="mt-1.5 flex items-baseline gap-1.5">
+                      <span className="text-xl font-black leading-none" style={{ color: assessmentColors[index] }}>{typeof section.score === "number" ? section.score : "—"}</span>
+                      <span className="text-[9px] font-black uppercase tracking-wide text-slate-400">/ 100</span>
+                      <span className="truncate text-[9px] font-black uppercase tracking-wide text-slate-500">{typeof section.score === "number" ? section.scoreLabel : "Score pending"}</span>
+                    </div>
                   </div>
-                  <span className="text-lg font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">Weight {section.weight}%</span>
                 </div>
               </AssessmentCard>
             );
@@ -194,9 +198,13 @@ export default function AnnualAssessment() {
               <article className="rounded-full border bg-white px-4 py-3 shadow-sm" key={section.id} style={{ borderLeftColor: assessmentColors[index], borderLeftWidth: `${Math.max(6, section.weight - 8)}px` }}>
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3"><Icon className="h-5 w-5" style={{ color: assessmentColors[index] }} /><h3 className="text-sm font-black text-slate-950">{section.title}</h3></div>
-                  <span className="text-sm font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</span>
+                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">Weight {section.weight}%</span>
                 </div>
-                <p className="ml-8 mt-1 text-[10px] font-black uppercase tracking-wide text-slate-500">2026 score · {typeof section.score === "number" ? `${section.score} / 100 · ${section.scoreLabel}` : "Pending"}</p>
+                <div className="ml-8 mt-2 flex items-baseline gap-2">
+                  <span className="text-2xl font-black leading-none" style={{ color: assessmentColors[index] }}>{typeof section.score === "number" ? section.score : "—"}</span>
+                  <span className="text-[10px] font-black uppercase tracking-wide text-slate-400">/ 100</span>
+                  <span className="text-[10px] font-black uppercase tracking-wide text-slate-500">{typeof section.score === "number" ? section.scoreLabel : "Score pending"}</span>
+                </div>
               </article>
             );
           })}
@@ -225,10 +233,10 @@ export default function AnnualAssessment() {
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-slate-500">{section.status}</span>
                 </div>
                 <h3 className="mt-5 text-lg font-black text-slate-950">{section.title}</h3>
-                <p className="mt-2 text-2xl font-black" style={{ color: assessmentColors[index] }}>{section.weight}%</p>
+                <p className="mt-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">Assessment weight · {section.weight}%</p>
                 <div className="mt-4 rounded-xl bg-slate-50 p-4">
                   <div className="flex items-center justify-between gap-3 text-xs font-black uppercase tracking-wide">
-                    <span className="text-slate-500">2026 score</span><span className="text-slate-950">{typeof section.score === "number" ? `${section.score} / 100` : "Pending / 100"}</span>
+                    <span className="text-slate-500">2026 score</span><span className="text-2xl text-slate-950">{typeof section.score === "number" ? `${section.score} / 100` : "Pending"}</span>
                   </div>
                   <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200">
                     <div className={`h-full ${typeof section.score === "number" ? "bg-indigo-600" : "border-r-2 border-dashed border-indigo-700 bg-transparent"}`} style={{ width: `${typeof section.score === "number" ? section.score : 75}%` }} />
