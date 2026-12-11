@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 const components = [
   { number: "1", title: "Training Completion Rate", weight: 25, score: 90, result: "90.2% company completion", icon: GraduationCap, color: "#2563eb", question: "Are employees completing the training assigned to them?", measures: ["Company completion rate", "Completion rate by location", "Assigned versus completed training", "Locations requiring follow-up"] },
-  { number: "2", title: "Critical-Position Coverage", weight: 30, score: null, result: "Pending review", icon: ShieldCheck, color: "#7c3aed", question: "Can Royal maintain continuity when a manager or critical specialist leaves?", measures: ["Open critical positions", "Roles with a confirmed successor", "Average vacancy duration", "Cancelled or consolidated roles separated"] },
+  { number: "2", title: "Workforce Age Distribution", weight: 30, score: null, result: "205 employees reviewed", icon: UsersRound, color: "#7c3aed", question: "Does Royal have a sustainable age mix and a plan to transfer knowledge in critical roles?", measures: ["Company age distribution", "Median workforce age", "Employees age 55 and older", "Critical-role aging exposure"] },
   { number: "3", title: "Management & Technical Bench Strength", weight: 25, score: null, result: "Pending review", icon: Network, color: "#059669", question: "Does Royal have the next level of management and technical capability ready?", measures: ["Management coverage", "Experienced technician capacity", "Apprentice-to-technician pipeline", "Single-person dependency risk"] },
   { number: "4", title: "Internal Development & Mobility", weight: 20, score: null, result: "Pending review", icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
 ];
@@ -20,7 +20,30 @@ const trainingCompletionByLocation = [
   { location: "Wixom", rate: 72.4 },
 ];
 
-const ageBands = ["Under 25", "25–34", "35–44", "45–54", "55–64", "65+"];
+const ageBands = [
+  { label: "Under 25", count: 16, share: 7.8 },
+  { label: "25–34", count: 33, share: 16.1 },
+  { label: "35–44", count: 47, share: 22.9 },
+  { label: "45–54", count: 56, share: 27.3 },
+  { label: "55–64", count: 39, share: 19.0 },
+  { label: "65+", count: 14, share: 6.8 },
+];
+
+const criticalRoleAgeRows = [
+  ["Charles Vogel", 71, "Truck Upfit Specialist", "Grand Rapids", "High-skill technical"],
+  ["Kathleen Hollinshead", 71, "Accounts Payable Associate", "Corporate", "Corporate"],
+  ["Keith Kline", 66, "IT Manager", "East Michigan", "Management / Corporate / High-skill technical"],
+  ["Russell Mullen", 66, "Parts Manager", "Warren", "Management"],
+  ["John Fell", 65, "Sr. Service Advisor", "Warren", "High-skill technical"],
+  ["Ralph Fell", 64, "Parts Manager", "Dearborn Warehouse", "Management"],
+  ["Paul Joseph Rodriguez", 63, "General Manager", "Dearborn", "Management"],
+  ["William McCullough", 62, "Truck Upfit Specialist", "Cleveland", "High-skill technical"],
+  ["Gordon Johnstone Jr.", 61, "Trailer Mechanic / Technician", "Warren", "High-skill technical"],
+  ["David Lopez", 61, "Trailer Mechanic / Technician", "Hudsonville", "High-skill technical"],
+  ["Scott Chapman", 60, "Service Manager", "Warren", "Management"],
+  ["Timur Hashimov", 60, "Trailer Mechanic / Technician", "Warren", "High-skill technical"],
+  ["Michael Hursh", 60, "Trailer Mechanic / Technician", "Dearborn", "High-skill technical"],
+] as const;
 
 export default function TalentReadinessAssessment() {
   return (
@@ -128,21 +151,30 @@ export default function TalentReadinessAssessment() {
       <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="bg-gradient-to-r from-indigo-950 to-slate-900 px-7 py-6 text-white">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div><p className="text-xs font-black uppercase tracking-[0.15em] text-cyan-300">Supporting workforce measure</p><h2 className="mt-1 text-2xl font-black">Workforce Age Profile &amp; Continuity Risk</h2></div>
+            <div><p className="text-xs font-black uppercase tracking-[0.15em] text-cyan-300">2026 workforce profile</p><h2 className="mt-1 text-2xl font-black">Workforce Age Distribution &amp; Critical-Role Aging Risk</h2></div>
             <UsersRound className="h-10 w-10 text-cyan-300" />
           </div>
-          <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-200">Age is not scored by itself. The analysis will identify workforce concentration, succession exposure, and knowledge-transfer needs—especially in management and critical technical roles.</p>
+          <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-200">The review covers 205 employees as of December 31, 2026. Age is used to identify succession, knowledge-transfer, and workforce-continuity needs. It is not used to make employment decisions.</p>
         </div>
         <div className="p-7">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            {ageBands.map((band) => <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center" key={band}><p className="text-xs font-black uppercase tracking-wide text-slate-500">{band}</p><p className="mt-3 text-3xl font-black text-slate-300">—</p><p className="mt-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Count &amp; share pending</p></div>)}
+            {ageBands.map((band) => <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-center" key={band.label}><p className="text-xs font-black uppercase tracking-wide text-slate-500">{band.label}</p><p className="mt-3 text-3xl font-black text-slate-950">{band.count}</p><p className="mt-1 text-xs font-bold text-indigo-700">{band.share.toFixed(1)}%</p></div>)}
           </div>
           <div className="mt-5 grid gap-4 md:grid-cols-3">
-            {[{ label: "Median workforce age", icon: UsersRound }, { label: "Workforce age 55+", icon: BriefcaseBusiness }, { label: "Critical-role age 55+", icon: ShieldCheck }].map(({ label, icon: Icon }) => <div className="rounded-2xl border border-slate-200 p-5" key={label}><div className="flex items-center gap-3"><Icon className="h-5 w-5 text-indigo-600" /><p className="text-sm font-black text-slate-900">{label}</p></div><p className="mt-4 text-3xl font-black text-slate-300">—</p><p className="mt-1 text-xs font-semibold text-slate-500">Data connection pending</p></div>)}
+            <div className="rounded-2xl border border-slate-200 p-5"><div className="flex items-center gap-3"><UsersRound className="h-5 w-5 text-indigo-600" /><p className="text-sm font-black text-slate-900">Median workforce age</p></div><p className="mt-4 text-3xl font-black text-slate-950">45</p><p className="mt-1 text-xs font-semibold text-slate-500">Company median</p></div>
+            <div className="rounded-2xl border border-slate-200 p-5"><div className="flex items-center gap-3"><BriefcaseBusiness className="h-5 w-5 text-indigo-600" /><p className="text-sm font-black text-slate-900">Workforce age 60+</p></div><p className="mt-4 text-3xl font-black text-slate-950">31</p><p className="mt-1 text-xs font-semibold text-slate-500">15.1% of employees</p></div>
+            <div className="rounded-2xl border border-slate-200 p-5"><div className="flex items-center gap-3"><ShieldCheck className="h-5 w-5 text-indigo-600" /><p className="text-sm font-black text-slate-900">Critical-role employees age 60+</p></div><p className="mt-4 text-3xl font-black text-slate-950">13</p><p className="mt-1 text-xs font-semibold text-slate-500">Management, corporate, or high-skill roles</p></div>
           </div>
-          <div className="mt-5 rounded-2xl border border-cyan-200 bg-cyan-50 p-5">
-            <h3 className="text-sm font-black text-cyan-950">Planned drill-downs</h3>
-            <p className="mt-2 text-sm leading-6 text-cyan-900">Company · Location · Job family · Manager and above · Technician and critical technical positions</p>
+          <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200">
+            <div className="bg-slate-100 px-5 py-4"><h3 className="text-base font-black text-slate-950">Critical-role employees age 60 and older</h3><p className="mt-1 text-xs leading-5 text-slate-600">Management, corporate-level, and high-skill technical positions are included. This is a workforce-planning view, not a retirement assumption.</p></div>
+            <div className="overflow-x-auto">
+              <table className="min-w-full border-collapse text-left text-sm">
+                <thead className="bg-white text-[10px] font-black uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Employee</th><th className="px-5 py-3">Age</th><th className="px-5 py-3">Job Title</th><th className="px-5 py-3">Location</th><th className="px-5 py-3">Critical Role Category</th></tr></thead>
+                <tbody className="divide-y divide-slate-200">
+                  {criticalRoleAgeRows.map(([name, age, title, location, category]) => <tr className="bg-white" key={name}><td className="whitespace-nowrap px-5 py-3 font-bold text-slate-950">{name}</td><td className="px-5 py-3 font-black text-indigo-700">{age}</td><td className="px-5 py-3 text-slate-700">{title}</td><td className="whitespace-nowrap px-5 py-3 text-slate-700">{location}</td><td className="px-5 py-3 text-slate-600">{category}</td></tr>)}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
