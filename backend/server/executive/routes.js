@@ -293,6 +293,21 @@ const employmentChangeTitleLevel = (value) => {
   return title ? 1 : 0;
 };
 
+const CONFIRMED_2026_SYSTEM_DATA_CORRECTIONS = new Set([
+  'william mccullough|2026-10-29',
+  'andrea babikian|2026-10-30',
+  'cody stevens|2026-11-03',
+  'robert brooks|2026-11-03',
+  'mark nash|2026-12-08',
+]);
+
+function isEmploymentDataCorrection(record = {}) {
+  const key = `${normalize(record.employeeName)}|${dateOnly(record.effectiveDate)}`;
+  const reason = normalize(`${record.reason || ''} ${record.notes || ''}`);
+  return CONFIRMED_2026_SYSTEM_DATA_CORRECTIONS.has(key)
+    || /\b(data correction|system correction|system cleanup|correct(?:ed|ion)? (?:the )?(?:information|record|data))\b/.test(reason);
+}
+
 function classifyEmploymentChange(record = {}) {
   const changes = Array.isArray(record.changes) ? record.changes : [];
   const reason = normalize(`${record.reason || ''} ${record.notes || ''}`);
@@ -306,7 +321,10 @@ function classifyEmploymentChange(record = {}) {
     || record.requestedTracking?.insurance === true
     || record.requestedTracking?.retirement === true
     || changes.some(change => compensationFields.test(normalize(change?.field)));
-  const category = explicitPromotion || upwardTitleChange
+  const dataCorrection = isEmploymentDataCorrection(record);
+  const category = dataCorrection
+    ? 'other'
+    : explicitPromotion || upwardTitleChange
     ? 'promotion'
     : hasOrganizationalChange
       ? 'lateral_movement'
@@ -317,7 +335,7 @@ function classifyEmploymentChange(record = {}) {
     category,
     employeeName: clean(record.employeeName) || 'Name Not Recorded',
     effectiveDate: dateOnly(record.effectiveDate),
-    reason: clean(record.reason),
+    reason: dataCorrection ? 'System Data Correction' : clean(record.reason),
     details: employmentChangeDetails(record),
   };
 }
@@ -338,7 +356,10 @@ function classifyArchivedEmploymentChange(record = {}) {
     || record.flags?.department === true || record.flags?.reportingLine === true;
   const hasCompensationOrBenefitChange = record.flags?.salary === true || record.flags?.timeOff === true
     || /\b(pay|salary|wage|rate|insurance|401|retirement|benefit|commission|pto)\b/.test(combined);
-  const category = explicitPromotion || upwardTitleChange
+  const dataCorrection = isEmploymentDataCorrection(record);
+  const category = dataCorrection
+    ? 'other'
+    : explicitPromotion || upwardTitleChange
     ? 'promotion'
     : hasOrganizationalChange
       ? 'lateral_movement'
@@ -359,7 +380,7 @@ function classifyArchivedEmploymentChange(record = {}) {
     category,
     employeeName: clean(record.employeeName) || 'Name Not Recorded',
     effectiveDate: dateOnly(record.effectiveDate),
-    reason: clean(record.reason),
+    reason: dataCorrection ? 'System Data Correction' : clean(record.reason),
     details,
     source: '2026 Employment Status Change form archive',
   };

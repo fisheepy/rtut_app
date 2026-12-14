@@ -21,6 +21,9 @@ test('classifies each employment change once using promotion-first priority', ()
   assert.equal(classifyEmploymentChange({ changes: [{ field: 'Location', from: 'Dearborn', to: 'Warren' }], requestedTracking: { payroll: true } }).category, 'lateral_movement');
   assert.equal(classifyEmploymentChange({ requestedTracking: { insurance: true }, changes: [] }).category, 'compensation_benefits');
   assert.equal(classifyEmploymentChange({ reason: 'Administrative note', changes: [] }).category, 'other');
+  const correction = classifyEmploymentChange({ employeeName: 'Mark Nash', effectiveDate: '2026-12-08', changes: [{ field: 'Job Title', from: 'Technician', to: 'Trailer Mechanic/Technician' }] });
+  assert.equal(correction.category, 'other');
+  assert.equal(correction.reason, 'System Data Correction');
 });
 
 test('classifies the 2026 form archive without treating every title change as promotion', () => {
