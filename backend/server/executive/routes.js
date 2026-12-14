@@ -1,4 +1,5 @@
 const express = require('express');
+const ExcelJS = require('exceljs');
 const { MongoClient, ServerApiVersion } = require('mongodb');
 const { SALARY_EMPLOYEES } = require('../compensation/salaryEmployees');
 const { HOURLY_EMPLOYEES } = require('../compensation/hourlyEmployees');
@@ -563,6 +564,92 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
     }
     return res.json(SAFETY_PERFORMANCE_2026);
+  });
+
+  router.get('/annual-assessment/2026/safety-performance/report.xlsx', async (req, res) => {
+    if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
+      return res.status(403).json({ error: 'The 2026 Safety Performance report is currently available only to Myra Yu.' });
+    }
+    try {
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = 'Royal Truck and Utility Trailer';
+      workbook.created = new Date('2026-12-14T12:00:00-05:00');
+      workbook.subject = '2026 OSHA Recordable Incident Review';
+
+      const headerStyle = sheet => {
+        sheet.views = [{ state: 'frozen', ySplit: 1 }];
+        sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: sheet.columnCount } };
+        sheet.getRow(1).height = 28;
+        sheet.getRow(1).font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        sheet.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F766E' } };
+        sheet.getRow(1).alignment = { vertical: 'middle', wrapText: true };
+        sheet.eachRow((row, rowNumber) => {
+          if (rowNumber > 1) row.alignment = { vertical: 'top', wrapText: true };
+        });
+      };
+
+      const summary = workbook.addWorksheet('Executive Summary');
+      summary.columns = [{ header: 'Measure', key: 'measure', width: 38 }, { header: '2026 Result', key: 'result', width: 26 }, { header: 'Interpretation', key: 'interpretation', width: 75 }];
+      summary.addRows([
+        { measure: 'Total incidents', result: 18, interpretation: 'Six more incidents than 2025.' },
+        { measure: 'OSHA-recordable cases', result: 13, interpretation: 'Five more recordables than 2025 and the highest count in the 2022–2026 comparison.' },
+        { measure: 'Total injury cost', result: 34396.08, interpretation: 'Above the unusually low 2025 result, but below every year from 2022 through 2024.' },
+        { measure: 'Cases with an identifiable prevention opportunity', result: '12 of 13', interpretation: 'The narrative review identified a potential equipment, housekeeping, ergonomics, work-method, PPE, or environmental control improvement. This does not assign employee fault.' },
+        { measure: 'Highest-frequency occurrence locations', result: 'Grand Rapids and Hudsonville', interpretation: 'Eight of 13 recordables, or 61.5%.' },
+        { measure: 'Highest-frequency causes', result: 'Object contact and forceful work', interpretation: 'Eight of 13 recordables, or 61.5%.' },
+      ]);
+      summary.getColumn('result').numFmt = '$#,##0.00';
+      summary.getCell('B2').numFmt = '0'; summary.getCell('B3').numFmt = '0'; summary.getCell('B5').numFmt = '@'; summary.getCell('B6').numFmt = '@'; summary.getCell('B7').numFmt = '@';
+      headerStyle(summary);
+
+      const locations = workbook.addWorksheet('Location Frequency');
+      locations.columns = [{ header: 'Occurrence Location', key: 'location', width: 34 }, { header: 'Recordable Cases', key: 'count', width: 20 }, { header: 'Share of 13 Cases', key: 'share', width: 22 }];
+      SAFETY_PERFORMANCE_2026.locationFrequency.forEach(row => locations.addRow({ ...row, share: row.share / 100 }));
+      locations.getColumn('share').numFmt = '0.0%';
+      headerStyle(locations);
+
+      const causes = workbook.addWorksheet('Cause Frequency');
+      causes.columns = [{ header: 'Primary Cause Pattern', key: 'cause', width: 48 }, { header: 'Recordable Cases', key: 'count', width: 20 }, { header: 'Share of 13 Cases', key: 'share', width: 22 }, { header: 'Recommended Prevention Focus', key: 'focus', width: 72 }];
+      const causeFocus = {
+        'Struck by / contact with object': 'Improve hand-clearance controls, equipment positioning, overhead clearance, lock verification, and physical warnings.',
+        'Overexertion / strain / forceful work': 'Use lift assists, two-person handling, alternative tools, ergonomic task design, and body-mechanics coaching.',
+        'Cut / puncture / tool contact': 'Strengthen machine guarding, cut-resistant PPE, utility-knife methods, housekeeping, and task-specific tool training.',
+        'Slip / fall': 'Keep steps and access points clear, improve access methods, and inspect walking/working surfaces before use.',
+        'Motor vehicle': 'Continue defensive-driving expectations and vehicle-incident review; the 2026 recordable was a third-party rear-end collision with limited direct control.',
+      };
+      SAFETY_PERFORMANCE_2026.causeFrequency.forEach(row => causes.addRow({ ...row, share: row.share / 100, focus: causeFocus[row.cause] || '' }));
+      causes.getColumn('share').numFmt = '0.0%';
+      headerStyle(causes);
+
+      const cases = workbook.addWorksheet('13 Recordable Cases');
+      cases.columns = [
+        { header: 'Incident Date', key: 'date', width: 16 }, { header: 'Employee', key: 'employee', width: 24 },
+        { header: 'Occurrence Location', key: 'location', width: 24 }, { header: 'Job Title', key: 'jobTitle', width: 30 },
+        { header: 'Primary Cause Pattern', key: 'cause', width: 38 }, { header: 'Body Area', key: 'body', width: 20 },
+        { header: 'Prevention Opportunity', key: 'controlReview', width: 62 }, { header: 'Prevention Classification', key: 'classification', width: 28 },
+      ];
+      SAFETY_PERFORMANCE_2026.recordableCases.forEach(row => cases.addRow({
+        ...row,
+        classification: row.employee === 'Alyssa Sowders' ? 'Limited direct control' : 'Identifiable prevention opportunity',
+      }));
+      headerStyle(cases);
+      cases.getColumn('date').numFmt = 'mm/dd/yyyy';
+
+      [summary, locations, causes, cases].forEach(sheet => {
+        sheet.eachRow((row, rowNumber) => {
+          row.eachCell(cell => { cell.border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } }; });
+          if (rowNumber > 1 && rowNumber % 2 === 1) row.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDFA' } };
+        });
+      });
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', 'attachment; filename="Royal_2026_OSHA_Recordable_Incident_Report.xlsx"');
+      return res.send(Buffer.from(buffer));
+    } catch (error) {
+      console.error('Unable to create the 2026 OSHA Recordable Incident report:', error);
+      return res.status(500).json({ error: 'The 2026 OSHA Recordable Incident report could not be created.' });
+    }
   });
 
   router.get('/annual-assessment/2026/workforce-stability', async (req, res) => {

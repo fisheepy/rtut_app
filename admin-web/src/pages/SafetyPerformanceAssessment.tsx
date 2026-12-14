@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, BadgeDollarSign, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BadgeDollarSign, Download, ShieldCheck } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../shared/api";
 
@@ -62,7 +62,7 @@ export default function SafetyPerformanceAssessment() {
       <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-teal-950 to-slate-950 px-7 py-9 text-white shadow-xl">
         <Link className="inline-flex items-center gap-2 text-sm font-bold text-emerald-200 hover:text-white" to={annualPath}><ArrowLeft className="h-4 w-4" /> Back to Annual Assessment</Link>
         <div className="mt-8 grid gap-7 lg:grid-cols-[1fr_auto] lg:items-end">
-          <div><p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-300">2026 Human Capital &amp; Safety Annual Assessment</p><h1 className="mt-2 text-4xl font-black md:text-5xl">Safety Performance</h1><p className="mt-4 max-w-4xl text-base leading-7 text-slate-200">{data.summary}</p></div>
+          <div><p className="text-xs font-black uppercase tracking-[0.18em] text-emerald-300">2026 Human Capital &amp; Safety Annual Assessment</p><h1 className="mt-2 text-4xl font-black md:text-5xl">Safety Performance</h1><p className="mt-4 max-w-4xl text-base leading-7 text-slate-200">{data.summary}</p><a className="mt-6 inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-black text-emerald-950 shadow-lg transition hover:bg-emerald-50" href="/api/executive/annual-assessment/2026/safety-performance/report.xlsx"><Download className="h-4 w-4" /> Download 2026 OSHA Recordable Report</a></div>
           <div className="rounded-3xl border border-white/20 bg-white/10 px-8 py-6 text-center backdrop-blur"><p className="text-xs font-black uppercase tracking-[0.15em] text-emerald-200">Preliminary score</p><p className="mt-2 text-6xl font-black">{data.score}</p><p className="mt-1 text-sm font-black text-emerald-200">/ 100 · {data.scoreLabel}</p></div>
         </div>
       </section>
