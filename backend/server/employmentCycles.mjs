@@ -36,7 +36,7 @@ export function buildEmploymentCycle({ employeeId, cycleNumber, employee, hireDa
   };
 }
 
-export function buildTerminationEvent({ employeeId, employmentCycleId, employee, terminationDate, terminationType, directReportCount = 0, replacementManager = null, preEmploymentCancellation = false, now = new Date() }) {
+export function buildTerminationEvent({ employeeId, employmentCycleId, employee, terminationDate, terminationType, directReportCount = 0, replacementManager = null, preEmploymentCancellation = false, positionDisposition = null, now = new Date() }) {
   return {
     _id: randomUUID(),
     eventId: randomUUID(),
@@ -50,6 +50,7 @@ export function buildTerminationEvent({ employeeId, employmentCycleId, employee,
     replacementManagerEmployeeId: replacementManager?._id ? clean(replacementManager._id) : '',
     replacementManagerName: replacementManager ? [clean(replacementManager['First Name']), clean(replacementManager['Last Name'])].filter(Boolean).join(' ') : '',
     preEmploymentCancellation: Boolean(preEmploymentCancellation),
+    positionDisposition,
     recordedAt: now,
   };
 }

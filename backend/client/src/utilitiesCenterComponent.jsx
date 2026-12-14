@@ -49,6 +49,13 @@ const requiredFields = [
 ];
 
 const OTHER_OPTION = '__other__';
+const positionDispositionOptions = [
+    ['same_position_replacement', 'Same-position replacement confirmed'],
+    ['interim_coverage', 'Interim management coverage'],
+    ['recruiting_open', 'Recruiting/open position'],
+    ['responsibilities_redistributed', 'Responsibilities redistributed'],
+    ['position_eliminated', 'Position eliminated'],
+];
 
 const canonicalMap = (values) => {
     const result = new Map();
@@ -70,6 +77,7 @@ const UtilitiesCenterComponent = () => {
     const [deleteEmployee, setDeleteEmployee] = useState({
         firstName: '', lastName: '', terminationDate: '', terminationType: '',
         newManagerFirstName: '', newManagerLastName: '',
+        positionDisposition: '', positionReplacementEmployeeId: '', positionReplacementDate: '',
     });
     const [deleteAttempted, setDeleteAttempted] = useState(false);
     const [isTerminating, setIsTerminating] = useState(false);
@@ -143,6 +151,9 @@ const UtilitiesCenterComponent = () => {
         employee['First Name'] === deleteEmployee.newManagerFirstName
         && employee['Last Name'] === deleteEmployee.newManagerLastName
     ) || null, [referenceEmployees, deleteEmployee.newManagerFirstName, deleteEmployee.newManagerLastName]);
+    const selectedPositionReplacement = useMemo(() => referenceEmployees.find(employee =>
+        String(employee._id) === deleteEmployee.positionReplacementEmployeeId
+    ) || null, [referenceEmployees, deleteEmployee.positionReplacementEmployeeId]);
     const employeeLabel = employee => employee
         ? `${employee['Last Name']}, ${employee['First Name']}${employee['Job Title'] ? ` — ${employee['Job Title']}` : ''}`
         : '';
@@ -248,6 +259,9 @@ const UtilitiesCenterComponent = () => {
         setDeleteAttempted(true);
         if (!cleanFilterLabel(deleteEmployee.firstName) || !cleanFilterLabel(deleteEmployee.lastName) || !deleteEmployee.terminationDate || !deleteEmployee.terminationType) return;
         if (directReports.length > 0 && !selectedNewManager) return;
+        if (directReports.length > 0 && !deleteEmployee.positionDisposition) return;
+        if (directReports.length > 0 && deleteEmployee.positionDisposition === 'same_position_replacement'
+            && (!selectedPositionReplacement || !deleteEmployee.positionReplacementDate)) return;
         const reassignment = directReports.length > 0
             ? ` ${directReports.length} direct report(s) will be reassigned to ${selectedNewManager['First Name']} ${selectedNewManager['Last Name']}.`
             : '';
@@ -258,7 +272,7 @@ const UtilitiesCenterComponent = () => {
             const reassigned = response.data?.reassignedDirectReports || 0;
             setExecutionStatus(`Employee ${deleteEmployee.firstName} ${deleteEmployee.lastName} terminated effective ${deleteEmployee.terminationDate} (${deleteEmployee.terminationType}).${reassigned ? ` ${reassigned} direct report(s) were moved to the new manager.` : ''}`);
             setOpenDeleteModal(false);
-            setDeleteEmployee({ firstName: '', lastName: '', terminationDate: '', terminationType: '', newManagerFirstName: '', newManagerLastName: '' });
+            setDeleteEmployee({ firstName: '', lastName: '', terminationDate: '', terminationType: '', newManagerFirstName: '', newManagerLastName: '', positionDisposition: '', positionReplacementEmployeeId: '', positionReplacementDate: '' });
             setDeleteAttempted(false);
         } catch (error) {
             setExecutionStatus(`Failed to terminate employee ${deleteEmployee.firstName} ${deleteEmployee.lastName}: ${error.response?.data || 'An unexpected error occurred'}`);
@@ -372,6 +386,9 @@ const UtilitiesCenterComponent = () => {
                             terminationType: '',
                             newManagerFirstName: '',
                             newManagerLastName: '',
+                            positionDisposition: '',
+                            positionReplacementEmployeeId: '',
+                            positionReplacementDate: '',
                         }))}
                         renderInput={params => <TextField {...params} autoFocus required margin="dense" label="Employee to Terminate" error={deleteAttempted && !selectedTerminationEmployee} helperText={deleteAttempted && !selectedTerminationEmployee ? 'Select an employee.' : ''} />}
                     />
@@ -398,11 +415,25 @@ const UtilitiesCenterComponent = () => {
                             }))}
                             renderInput={params => <TextField {...params} required margin="dense" label="New Manager for Direct Reports" error={deleteAttempted && !selectedNewManager} helperText={deleteAttempted && !selectedNewManager ? 'Select the new manager.' : ''} />}
                         />
+                        <TextField select required margin="dense" name="positionDisposition" label="Position Disposition" fullWidth value={deleteEmployee.positionDisposition} onChange={event => setDeleteEmployee(previous => ({ ...previous, positionDisposition: event.target.value, positionReplacementEmployeeId: '', positionReplacementDate: '' }))} error={deleteAttempted && !deleteEmployee.positionDisposition} helperText="What will happen to the manager’s former position? This is separate from reassignment of direct reports.">
+                            {positionDispositionOptions.map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}
+                        </TextField>
+                        {deleteEmployee.positionDisposition === 'same_position_replacement' ? <>
+                            <Autocomplete
+                                options={referenceEmployees.filter(employee => employee._id !== selectedTerminationEmployee?._id)}
+                                value={selectedPositionReplacement}
+                                getOptionLabel={employeeLabel}
+                                isOptionEqualToValue={(option, value) => option._id === value._id}
+                                onChange={(_, employee) => setDeleteEmployee(previous => ({ ...previous, positionReplacementEmployeeId: employee?._id || '' }))}
+                                renderInput={params => <TextField {...params} required margin="dense" label="Replacement Employee" error={deleteAttempted && !selectedPositionReplacement} helperText="Select the employee formally filling the former position." />}
+                            />
+                            <TextField required margin="dense" name="positionReplacementDate" label="Replacement Effective Date" type="date" fullWidth value={deleteEmployee.positionReplacementDate} onChange={handleDeleteEmployeeChange} slotProps={{ inputLabel: { shrink: true } }} error={deleteAttempted && !deleteEmployee.positionReplacementDate} />
+                        </> : null}
                     </Box> : null}
                 </DialogContent>
                 <DialogActions>
                     <Button disabled={isTerminating} onClick={() => setOpenDeleteModal(false)}>Cancel</Button>
-                    <Button color="error" variant="contained" disabled={isTerminating || !deleteEmployee.terminationType || (directReports.length > 0 && !selectedNewManager)} onClick={handleDeleteEmployeeSubmit}>{isTerminating ? 'Terminating…' : 'Review and Terminate'}</Button>
+                    <Button color="error" variant="contained" disabled={isTerminating || !deleteEmployee.terminationType || (directReports.length > 0 && (!selectedNewManager || !deleteEmployee.positionDisposition || (deleteEmployee.positionDisposition === 'same_position_replacement' && (!selectedPositionReplacement || !deleteEmployee.positionReplacementDate))))} onClick={handleDeleteEmployeeSubmit}>{isTerminating ? 'Terminating…' : 'Review and Terminate'}</Button>
                 </DialogActions>
             </Dialog>
         </div>

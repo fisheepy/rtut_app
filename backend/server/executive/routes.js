@@ -599,6 +599,37 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         const confirmedDisposition = CRITICAL_ROLE_DISPOSITIONS_2026.get(normalize(event.name));
         if (confirmedDisposition) return { ...event, ...confirmedDisposition, replacementDate: '' };
         const replacementName = [clean(former['Termination Replacement Manager First Name']), clean(former['Termination Replacement Manager Last Name'])].filter(Boolean).join(' ');
+        const positionDisposition = former['Termination Position Disposition'];
+        if (positionDisposition?.type === 'same_position_replacement') {
+          const replacementDate = dateOnly(positionDisposition.replacementEffectiveDate);
+          return {
+            ...event,
+            replacement: clean(positionDisposition.replacementEmployeeName) || 'Confirmed replacement',
+            replacementDate,
+            vacancyDays: replacementDate ? daysBetween(terminationDate, replacementDate) : null,
+            replacementStatus: 'Same-position replacement confirmed',
+          };
+        }
+        if (positionDisposition?.type === 'interim_coverage' || positionDisposition?.type === 'recruiting_open') {
+          return {
+            ...event,
+            replacement: replacementName,
+            replacementDate: '',
+            vacancyDays: terminationDate ? daysBetween(terminationDate, analysisAsOf) : null,
+            replacementStatus: positionDisposition.type === 'interim_coverage'
+              ? `Open at year-end — ${replacementName || 'assigned supervisor'} provides interim coverage`
+              : `Open at year-end — recruiting/open position; ${replacementName || 'assigned supervisor'} manages direct reports`,
+          };
+        }
+        if (positionDisposition?.type === 'responsibilities_redistributed' || positionDisposition?.type === 'position_eliminated') {
+          return {
+            ...event,
+            replacement: '',
+            replacementDate: terminationDate,
+            vacancyDays: 0,
+            replacementStatus: positionDisposition.type === 'position_eliminated' ? 'Closed — position eliminated' : 'Closed — responsibilities redistributed; no same-position replacement',
+          };
+        }
         if (['philip barnhart', 'phil barnhart'].includes(normalize(event.name))) {
           return {
             ...event,
@@ -608,7 +639,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
             replacementStatus: `Open at year-end — ${replacementName || 'Mike Morrison'} provides management coverage only; not a same-role replacement`,
           };
         }
-        if (replacementName) return { ...event, replacement: replacementName, replacementDate: terminationDate, vacancyDays: 0, replacementStatus: 'Team reassigned at termination' };
+        if (replacementName) return { ...event, replacement: replacementName, replacementDate: '', vacancyDays: terminationDate ? daysBetween(terminationDate, analysisAsOf) : null, replacementStatus: 'Open at year-end — direct reports reassigned; same-position replacement not confirmed' };
         const titleKey = normalize(event.jobTitle || former['Job Title']);
         const location = canonicalTurnoverLocation(event.location || former.Location);
         const hireReplacement = employees

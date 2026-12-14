@@ -83,6 +83,14 @@ const editReferenceFields = [
 ];
 
 const EDIT_OTHER_OPTION = '__other__';
+const effectiveDatedEmployeeFields = new Set(['Job Title', 'Location', 'Home Department', 'Supervisor First Name', 'Supervisor Last Name', 'Position Status']);
+const positionDispositionOptions = [
+    ['same_position_replacement', 'Same-position replacement confirmed'],
+    ['interim_coverage', 'Interim management coverage'],
+    ['recruiting_open', 'Recruiting/open position'],
+    ['responsibilities_redistributed', 'Responsibilities redistributed'],
+    ['position_eliminated', 'Position eliminated'],
+];
 
 const employeeCanonicalMap = (values) => {
     const map = new Map();
@@ -109,7 +117,7 @@ function EmployeeSelectionComponent() {
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [selectedEmployee, setSelectedEmployee] = useState(null);
     const [originalEmployee, setOriginalEmployee] = useState(null);
-    const [changeDetails, setChangeDetails] = useState({ effectiveDate: '', reason: '', payroll: false, insurance: false, retirement: false, trackOther: false, payRateType: '', newPayRate: '' });
+    const [changeDetails, setChangeDetails] = useState({ effectiveDate: '', reason: '', payroll: false, insurance: false, retirement: false, trackOther: false, payRateType: '', newPayRate: '', positionDispositionType: '', replacementEmployeeId: '', replacementEffectiveDate: '' });
     const [editError, setEditError] = useState('');
     const [editOtherFields, setEditOtherFields] = useState({});
     const [employeeSearch, setEmployeeSearch] = useState('');
@@ -134,6 +142,16 @@ function EmployeeSelectionComponent() {
         });
         return map;
     }, [editSupervisorOptions]);
+    const originalDirectReports = useMemo(() => {
+        if (!originalEmployee) return [];
+        return employees.filter(employee => employee._id !== originalEmployee._id
+            && employee['Supervisor First Name'] === originalEmployee['First Name']
+            && employee['Supervisor Last Name'] === originalEmployee['Last Name']
+            && !employee['Termination Date']);
+    }, [employees, originalEmployee]);
+    const managementPositionDeparture = Boolean(originalDirectReports.length && originalEmployee && selectedEmployee
+        && ['Job Title', 'Location', 'Home Department'].some(field => String(originalEmployee[field] || '').trim() !== String(selectedEmployee[field] || '').trim()));
+    const selectedPositionReplacement = useMemo(() => employees.find(employee => String(employee._id) === changeDetails.replacementEmployeeId) || null, [employees, changeDetails.replacementEmployeeId]);
     const newEditReferenceValues = useMemo(() => {
         if (!selectedEmployee) return [];
         const entries = editReferenceFields.flatMap(field => {
@@ -318,7 +336,7 @@ function EmployeeSelectionComponent() {
     const openEmployeeEditor = (employee) => {
         setOriginalEmployee(employee);
         setSelectedEmployee({ ...employee });
-        setChangeDetails({ effectiveDate: '', reason: '', payroll: false, insurance: false, retirement: false, trackOther: false, payRateType: '', newPayRate: '' });
+        setChangeDetails({ effectiveDate: '', reason: '', payroll: false, insurance: false, retirement: false, trackOther: false, payRateType: '', newPayRate: '', positionDispositionType: '', replacementEmployeeId: '', replacementEffectiveDate: '' });
         setEditError('');
         setEditOtherFields({});
         setIsEditModalOpen(true);
@@ -393,6 +411,12 @@ function EmployeeSelectionComponent() {
         if (changeDetails.payroll && !['Hourly Rate', 'Annual Salary'].includes(changeDetails.payRateType)) return setEditError('Select Hourly Rate or Annual Salary for the payroll change.');
         if (changeDetails.payroll && (!/^\d+(\.\d{1,2})?$/.test(changeDetails.newPayRate) || Number(changeDetails.newPayRate) <= 0)) return setEditError('Enter a valid positive new Pay Rate with no more than two decimal places.');
         const employmentChangedFields = changedFields.filter(field => field !== 'Phone');
+        const hasEffectiveDatedChange = changedFields.some(field => effectiveDatedEmployeeFields.has(field));
+        if (hasEffectiveDatedChange && !/^\d{4}-\d{2}-\d{2}$/.test(changeDetails.effectiveDate)) return setEditError('Enter the Effective Date for this employee information change.');
+        const futureDatedChange = hasEffectiveDatedChange && changeDetails.effectiveDate > new Date().toISOString().slice(0, 10);
+        if (managementPositionDeparture && !changeDetails.positionDispositionType) return setEditError('Select what will happen to the former management position.');
+        if (managementPositionDeparture && changeDetails.positionDispositionType === 'same_position_replacement'
+            && (!selectedPositionReplacement || !/^\d{4}-\d{2}-\d{2}$/.test(changeDetails.replacementEffectiveDate))) return setEditError('Select the replacement employee and replacement effective date.');
         const statusOnlyRouting = employmentChangedFields.length === 1 && employmentChangedFields[0] === 'Position Status'
             && !changeDetails.payroll && !changeDetails.insurance && !changeDetails.retirement;
         const phoneOnlyRouting = changedFields.length > 0 && employmentChangedFields.length === 0 && !trackingOnlyRequest;
@@ -410,15 +434,26 @@ function EmployeeSelectionComponent() {
             ? 'The phone number will be updated immediately in Company App and Training. It will not create an Employment Change record.'
             : employmentChangedFields.length === 0 && trackingOnlyRequest
             ? 'The phone number will be updated immediately in Company App and Training. Only the selected Payroll, Insurance, or 401(k) work will be sent to Employment Change.'
-            : 'Company App information will be updated immediately. This change record will automatically be sent to Employment Change on HR Platform.';
+            : futureDatedChange
+            ? `The change will be recorded now and Company App will apply the affected employee information on ${changeDetails.effectiveDate}. The Employment Change record will be available on HR Platform immediately.`
+            : 'Company App information will be updated on the entered Effective Date. This change record will automatically be sent to Employment Change on HR Platform.';
         if (!window.confirm(`Review the following employee changes:\n\n${review}${newValueWarning}\n\n${routingMessage}`)) return;
         try {
             const updatedEmployee = { ...originalEmployee };
             changedFields.forEach(field => { updatedEmployee[field] = canonicalEmployee[field]; });
-            updatedEmployee._employmentChange = { ...changeDetails, changedFields };
-            await axios.put(`/employees/${selectedEmployee._id}`, updatedEmployee);
+            updatedEmployee._employmentChange = {
+                ...changeDetails,
+                changedFields,
+                positionDisposition: managementPositionDeparture ? {
+                    type: changeDetails.positionDispositionType,
+                    replacementEmployeeId: changeDetails.replacementEmployeeId,
+                    replacementEmployeeName: selectedPositionReplacement ? `${selectedPositionReplacement['First Name']} ${selectedPositionReplacement['Last Name']}` : '',
+                    replacementEffectiveDate: changeDetails.replacementEffectiveDate,
+                } : null,
+            };
+            const response = await axios.put(`/employees/${selectedEmployee._id}`, updatedEmployee);
             const displayEmployee = { ...canonicalEmployee, Name: [canonicalEmployee['Last Name'], canonicalEmployee['First Name']].filter(Boolean).join(', '), Supervisor: [canonicalEmployee['Supervisor Last Name'], canonicalEmployee['Supervisor First Name']].filter(Boolean).join(', ') };
-            setEmployees((prevEmployees) => prevEmployees.map((emp) => (emp._id === selectedEmployee._id ? displayEmployee : emp)));
+            if (!response.data?.scheduled) setEmployees((prevEmployees) => prevEmployees.map((emp) => (emp._id === selectedEmployee._id ? displayEmployee : emp)));
             applyFilters();
             handleModalClose();
         } catch (error) {
@@ -684,7 +719,7 @@ function EmployeeSelectionComponent() {
                     {selectedEmployee && (
                         <Grid container spacing={2}>
                             <Grid size={{ xs: 12 }} >
-                                <Alert severity="info">Edit the information below. The system will automatically identify the fields that changed. Company App updates take effect immediately.</Alert>
+                                <Alert severity="info">Edit the information below. Job, location, department, supervisor, and status changes follow the entered Effective Date. Future changes are recorded now and applied on that date.</Alert>
                                 {editError ? <Alert severity="error" sx={{ mt: 1 }}>{editError}</Alert> : null}
                             </Grid>
                             <Grid size={{ xs: 6 }} >
@@ -742,6 +777,9 @@ function EmployeeSelectionComponent() {
                                 />
                             </Grid>
                             {editReferenceFields.filter(field => ['Job Title', 'Location'].includes(field.database)).map(renderEditReferenceField)}
+                            <Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth type="date" label="Effective Date" value={changeDetails.effectiveDate} onChange={event => setChangeDetails(current => ({ ...current, effectiveDate: event.target.value }))} slotProps={{ inputLabel: { shrink: true } }} helperText="Required for job, location, department, supervisor, or employment-status changes. Future changes remain scheduled until this date." /></Grid>
+                            <Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth label="Change Reason / Notes" value={changeDetails.reason} onChange={event => setChangeDetails(current => ({ ...current, reason: event.target.value }))} /></Grid>
+                            {managementPositionDeparture ? <Grid size={{ xs: 12 }}><Alert severity="warning" sx={{ mb: 1 }}>This employee currently manages {originalDirectReports.length} employee(s) and is leaving the former management position. Record what will happen to that position.</Alert><TextField select required fullWidth label="Position Disposition" value={changeDetails.positionDispositionType} onChange={event => setChangeDetails(current => ({ ...current, positionDispositionType: event.target.value, replacementEmployeeId: '', replacementEffectiveDate: '' }))} helperText="This describes the former position, not routine supervisor reassignment.">{positionDispositionOptions.map(([value, label]) => <MenuItem key={value} value={value}>{label}</MenuItem>)}</TextField>{changeDetails.positionDispositionType === 'same_position_replacement' ? <Grid container spacing={2} sx={{ mt: 0.5 }}><Grid size={{ xs: 12, sm: 6 }}><Autocomplete options={editSupervisorOptions} value={selectedPositionReplacement} getOptionLabel={employee => `${employee['Last Name']}, ${employee['First Name']}${employee['Job Title'] ? ` — ${employee['Job Title']}` : ''}`} onChange={(_event, employee) => setChangeDetails(current => ({ ...current, replacementEmployeeId: employee?._id || '' }))} renderInput={params => <TextField {...params} required label="Replacement Employee" />}/></Grid><Grid size={{ xs: 12, sm: 6 }}><TextField fullWidth required type="date" label="Replacement Effective Date" value={changeDetails.replacementEffectiveDate} onChange={event => setChangeDetails(current => ({ ...current, replacementEffectiveDate: event.target.value }))} slotProps={{ inputLabel: { shrink: true } }}/></Grid></Grid> : null}</Grid> : null}
                             <Grid size={{ xs: 12 }} >
                                 <TextField
                                     fullWidth

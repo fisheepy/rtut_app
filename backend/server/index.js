@@ -441,6 +441,8 @@ app.get('/employees', cors(), requireAdminSession, async (req, res, next) => {
 
         // Access the database
         const db = client.db(database_name);
+        const { applyDueEmployeeChanges } = await import('./effectiveEmployeeChanges.mjs');
+        await applyDueEmployeeChanges(db);
         const collection = db.collection('employees');
 
         // Query database to retrieve data with "Account Active" = 'Active'
@@ -821,12 +823,59 @@ async function updateEmployeeInDatabase(employeeId, updatedEmployee, adminSessio
                 changes.push({ field: 'Pay Rate', from: formatRate(currentType, currentRate), to: formatRate(newPayRateType, newPayRate) });
             }
         }
+        const effectiveDate = String(_employmentChange.effectiveDate || '').trim();
+        const managementDepartureFields = new Set(['Job Title', 'Location', 'Home Department']);
+        const managementRoleDeparture = changes.some(change => managementDepartureFields.has(change.field))
+            && await collection.countDocuments({
+                'Supervisor First Name': { $regex: `^${String(existing['First Name'] || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+                'Supervisor Last Name': { $regex: `^${String(existing['Last Name'] || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' },
+                'Account Active': /^active$/i,
+                _id: { $ne: existing._id },
+            }) > 0;
+        const allowedDispositionTypes = new Set(['same_position_replacement', 'interim_coverage', 'recruiting_open', 'responsibilities_redistributed', 'position_eliminated']);
+        const positionDisposition = _employmentChange.positionDisposition && typeof _employmentChange.positionDisposition === 'object'
+            ? {
+                type: String(_employmentChange.positionDisposition.type || '').trim(),
+                replacementEmployeeId: String(_employmentChange.positionDisposition.replacementEmployeeId || '').trim(),
+                replacementEmployeeName: String(_employmentChange.positionDisposition.replacementEmployeeName || '').trim(),
+                replacementEffectiveDate: String(_employmentChange.positionDisposition.replacementEffectiveDate || '').trim(),
+                formerJobTitle: String(existing['Job Title'] || '').trim(),
+                formerLocation: String(existing.Location || '').trim(),
+            } : null;
+        if (managementRoleDeparture && (!positionDisposition || !allowedDispositionTypes.has(positionDisposition.type))) {
+            return { found: true, error: 'Select what will happen to the former management position.' };
+        }
+        if (managementRoleDeparture && positionDisposition.type === 'same_position_replacement'
+            && (!positionDisposition.replacementEmployeeId || !/^\d{4}-\d{2}-\d{2}$/.test(positionDisposition.replacementEffectiveDate))) {
+            return { found: true, error: 'A confirmed same-position replacement requires the replacement employee and effective date.' };
+        }
+        if (managementRoleDeparture && positionDisposition.type === 'same_position_replacement') {
+            const replacementObjectId = ObjectId.isValid(positionDisposition.replacementEmployeeId) ? new ObjectId(positionDisposition.replacementEmployeeId) : null;
+            const confirmedReplacement = replacementObjectId ? await collection.findOne({ _id: replacementObjectId, 'Account Active': /^active$/i }) : null;
+            if (!confirmedReplacement) return { found: true, error: 'The selected position replacement is not a current active employee.' };
+            positionDisposition.replacementEmployeeName = [confirmedReplacement['First Name'], confirmedReplacement['Last Name']].filter(Boolean).join(' ');
+        }
+        const { recordEffectiveEmployeeChanges } = await import('./effectiveEmployeeChanges.mjs');
+        let effectiveChangeResult = { scheduled: false, fields: [] };
+        try {
+            effectiveChangeResult = await recordEffectiveEmployeeChanges(db, {
+                employeeId,
+                changes,
+                effectiveDate,
+                createdBy: adminSession?.email || '',
+                positionDisposition: managementRoleDeparture ? positionDisposition : null,
+            });
+        } catch (error) {
+            return { found: true, error: error.message };
+        }
         if (!changes.length && !trackingOnlyRequest) return { found: true, changed: false, error: 'The selected information has not changed.' };
         // Phone is live roster/contact information. It updates Company App and is
         // therefore reflected in Training, but it is not an HR employment-change task.
         const employmentChanges = changes.filter(change => change.field !== 'Phone');
+        const scheduledFields = new Set(effectiveChangeResult.scheduled ? effectiveChangeResult.fields : []);
+        const immediateEmployeeUpdate = Object.fromEntries(Object.entries(employeeUpdate).filter(([field]) => !scheduledFields.has(field)));
         const databaseUpdate = {
-            ...employeeUpdate,
+            ...immediateEmployeeUpdate,
             ...(payroll ? {
                 'Pay Rate Type': newPayRateType,
                 'Pay Rate': Number(newPayRate),
@@ -840,7 +889,7 @@ async function updateEmployeeInDatabase(employeeId, updatedEmployee, adminSessio
                 { $set: databaseUpdate }
             )
             : { modifiedCount: 0 };
-        const statusChange = changes.find(change => change.field === 'Position Status');
+        const statusChange = effectiveChangeResult.scheduled ? null : changes.find(change => change.field === 'Position Status');
         if (statusChange && /^leave$/i.test(statusChange.to)) {
             const inheritedEmployeeFolderUrl = await findExistingEmployeeFolderUrl(db, employeeId);
             await db.collection('employee_hr_leave').updateOne(
@@ -874,12 +923,13 @@ async function updateEmployeeInDatabase(employeeId, updatedEmployee, adminSessio
                 employeeName: [employeeUpdate['First Name'] ?? existing['First Name'], employeeUpdate['Last Name'] ?? existing['Last Name']].filter(Boolean).join(' '),
                 employeeEmail: employeeUpdate.Email ?? existing.Email ?? '',
                 payCategory: employeeUpdate['Pay Category'] ?? existing['Pay Category'] ?? '',
-                effectiveDate: String(_employmentChange.effectiveDate || '').trim(),
+                effectiveDate,
                 reason: String(_employmentChange.reason || '').trim(),
                 employeeFolderUrl: inheritedEmployeeFolderUrl, followUpIssues: false, followUpNotes: '', followUpUntil: '',
                 changes: employmentChanges,
                 requestedPayRate: payroll ? { type: newPayRateType, amount: Number(newPayRate) } : null,
                 requestedTracking: { payroll, insurance, retirement },
+                positionDisposition: managementRoleDeparture ? positionDisposition : null,
                 tasks: {
                     file: { required: true, checkedAt: null, checkedBy: '', finalReviewedAt: null, finalReviewedBy: '' },
                     payroll: { required: payroll, applicable: payroll ? null : false, actionDate: '', checkedAt: null, checkedBy: '', finalReviewedAt: null, finalReviewedBy: '' },
@@ -890,7 +940,7 @@ async function updateEmployeeInDatabase(employeeId, updatedEmployee, adminSessio
                 createdAt: new Date(), createdBy: adminSession?.email || '',
             });
         }
-        return { found: true, changed: result.modifiedCount > 0, tracked: createEmploymentChange, leaveRouted: statusOnlyRouting };
+        return { found: true, changed: result.modifiedCount > 0, tracked: createEmploymentChange, leaveRouted: statusOnlyRouting, scheduled: effectiveChangeResult.scheduled, effectiveDate };
     } catch (error) {
         console.error('Error updating employee in database:', error);
         throw error;
@@ -908,7 +958,7 @@ app.put('/employees/:id', requireAdminSession, async (req, res) => {
         if (result.error) {
             res.status(400).send(result.error);
         } else if (result.found) {
-            res.status(200).json({ message: 'Employee updated successfully', tracked: result.tracked === true });
+            res.status(200).json({ message: result.scheduled ? `Employee change scheduled for ${result.effectiveDate}` : 'Employee updated successfully', tracked: result.tracked === true, scheduled: result.scheduled === true, effectiveDate: result.effectiveDate || '' });
         } else {
             res.status(404).send('Employee not found');
         }
@@ -1706,13 +1756,16 @@ app.post('/call-function-delete-employee', requireAdminSession, async (req, res)
     const terminationType = String(req.body.terminationType || '').trim();
     const newManagerFirstName = String(req.body.newManagerFirstName || '').trim();
     const newManagerLastName = String(req.body.newManagerLastName || '').trim();
+    const positionDisposition = String(req.body.positionDisposition || '').trim();
+    const positionReplacementEmployeeId = String(req.body.positionReplacementEmployeeId || '').trim();
+    const positionReplacementDate = String(req.body.positionReplacementDate || '').trim();
 
     if (!firstName || !lastName || !/^\d{4}-\d{2}-\d{2}$/.test(terminationDate) || Number.isNaN(Date.parse(`${terminationDate}T00:00:00Z`)) || !['Voluntary', 'Involuntary', 'Deceased', 'Retired'].includes(terminationType)) {
         return res.status(400).send('Employee, a valid Termination Date, and a valid Termination Type are required.');
     }
 
     // Archive the employee using the administrator-entered effective date.
-    execFile(process.execPath, ['./backend/server/deleteEmployee.mjs', String(firstName), String(lastName), terminationDate, terminationType, newManagerFirstName, newManagerLastName], (error, stdout, stderr) => {
+    execFile(process.execPath, ['./backend/server/deleteEmployee.mjs', String(firstName), String(lastName), terminationDate, terminationType, newManagerFirstName, newManagerLastName, positionDisposition, positionReplacementEmployeeId, positionReplacementDate], (error, stdout, stderr) => {
         if (error) {
             // Find the relevant error line
             const errorLines = stderr.split('\n');
@@ -2194,6 +2247,20 @@ if (policy.scheduledJobs) cron.schedule(process.env.DIGEST_CRON || '5 7 * * *', 
   await runDailyDigest(); // 默认汇总“昨日（美东）”
 }, { timezone: process.env.TIMEZONE || 'America/Detroit' });
 
+if (policy.scheduledJobs) cron.schedule('5 0 * * *', async () => {
+  const effectiveChangeClient = new MongoClient(uri, { serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true } });
+  try {
+    await effectiveChangeClient.connect();
+    const { applyDueEmployeeChanges } = await import('./effectiveEmployeeChanges.mjs');
+    const summary = await applyDueEmployeeChanges(effectiveChangeClient.db(database_name));
+    if (summary.applied) console.log('Applied effective-dated employee changes:', summary);
+  } catch (error) {
+    console.error('Unable to apply effective-dated employee changes:', error);
+  } finally {
+    await effectiveChangeClient.close();
+  }
+}, { timezone: process.env.TIMEZONE || 'America/Detroit' });
+
 // ======= 手动触发接口：/admin/digest?date=YYYY-MM-DD =======
 function apiKeyGuard(req, res, next) {
   const key = req.headers['x-api-key'];
@@ -2264,6 +2331,9 @@ const server = app.listen(Number(process.env.PORT || port), process.env.HOST || 
         const { backfillEmploymentHistory } = await import('./employmentCycles.mjs');
         const employmentHistorySummary = await backfillEmploymentHistory(reconciliationDb);
         console.log('Employment-cycle and termination-event reconciliation complete:', employmentHistorySummary);
+        const { applyDueEmployeeChanges } = await import('./effectiveEmployeeChanges.mjs');
+        const effectiveChangeSummary = await applyDueEmployeeChanges(reconciliationDb);
+        console.log('Effective-dated employee change reconciliation complete:', effectiveChangeSummary);
       } catch (error) {
         console.error('Unable to reconcile November 1 salary Employment Change records:', error);
       } finally {

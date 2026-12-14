@@ -1,4 +1,4 @@
-import { MongoClient } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
 import { buildTerminationEvent, ensureCurrentEmploymentCycle } from './employmentCycles.mjs';
 
 const username = process.env.MONGODB_USERNAME;
@@ -40,8 +40,9 @@ const dateOnly = (value) => {
     return String(value).slice(0, 10);
 };
 const TERMINATION_TYPES = ['Voluntary', 'Involuntary', 'Deceased', 'Retired'];
+const POSITION_DISPOSITIONS = ['same_position_replacement', 'interim_coverage', 'recruiting_open', 'responsibilities_redistributed', 'position_eliminated'];
 
-const deleteEmployee = async (firstName, lastName, terminationDate, terminationType, newManagerFirstName = '', newManagerLastName = '') => {
+const deleteEmployee = async (firstName, lastName, terminationDate, terminationType, newManagerFirstName = '', newManagerLastName = '', positionDispositionType = '', positionReplacementEmployeeId = '', positionReplacementDate = '') => {
     const client = new MongoClient(MONGODB_URI);
 
     try {
@@ -87,6 +88,7 @@ const deleteEmployee = async (firstName, lastName, terminationDate, terminationT
         };
         const directReportCount = await collection.countDocuments(directReportFilter);
         let replacementManager = null;
+        let positionReplacementEmployee = null;
         if (directReportCount > 0) {
             const normalizedManagerFirst = normalizeNameInput(newManagerFirstName);
             const normalizedManagerLast = normalizeNameInput(newManagerLastName);
@@ -100,7 +102,26 @@ const deleteEmployee = async (firstName, lastName, terminationDate, terminationT
                 _id: { $ne: employeeToDelete._id },
             });
             if (!replacementManager) throw new Error('Error during operation: The selected replacement manager is not an active employee.');
+            if (!POSITION_DISPOSITIONS.includes(positionDispositionType)) {
+                throw new Error('Error during operation: Select what will happen to the former management position.');
+            }
+            if (positionDispositionType === 'same_position_replacement') {
+                if (!ObjectId.isValid(positionReplacementEmployeeId) || !validDate(positionReplacementDate)) {
+                    throw new Error('Error during operation: A confirmed same-position replacement requires the replacement employee and effective date.');
+                }
+                positionReplacementEmployee = await collection.findOne({ _id: new ObjectId(positionReplacementEmployeeId), 'Account Active': 'Active' });
+                if (!positionReplacementEmployee) throw new Error('Error during operation: The selected position replacement is not an active employee.');
+            }
         }
+
+        const positionDisposition = directReportCount > 0 ? {
+            type: positionDispositionType,
+            formerJobTitle: String(employeeToDelete['Job Title'] || '').trim(),
+            formerLocation: String(employeeToDelete.Location || '').trim(),
+            replacementEmployeeId: positionReplacementEmployee ? String(positionReplacementEmployee._id) : '',
+            replacementEmployeeName: positionReplacementEmployee ? `${positionReplacementEmployee['First Name']} ${positionReplacementEmployee['Last Name']}`.trim() : '',
+            replacementEffectiveDate: positionReplacementEmployee ? positionReplacementDate : '',
+        } : null;
 
         let result;
         const session = client.startSession();
@@ -116,6 +137,7 @@ const deleteEmployee = async (firstName, lastName, terminationDate, terminationT
                     directReportCount,
                     replacementManager,
                     preEmploymentCancellation,
+                    positionDisposition,
                 });
                 await db.collection('employee_termination_events').updateOne(
                     { employeeId: String(employeeToDelete._id), employmentCycleId: currentCycle._id, terminationDate },
@@ -152,6 +174,7 @@ const deleteEmployee = async (firstName, lastName, terminationDate, terminationT
                         'Termination Replacement Manager First Name': replacementManager?.['First Name'] || '',
                         'Termination Replacement Manager Last Name': replacementManager?.['Last Name'] || '',
                         'Termination Reassigned Direct Reports': directReportCount,
+                        'Termination Position Disposition': positionDisposition,
                         'Pre-Employment Cancellation': preEmploymentCancellation,
                         'Pre-Employment Cancellation Reason': preEmploymentCancellation ? 'Candidate withdrew before starting employment' : '',
                         'Current Employment Cycle ID': currentCycle._id,
@@ -168,7 +191,7 @@ const deleteEmployee = async (firstName, lastName, terminationDate, terminationT
         }
 
         console.log(`Employee archived as ${terminationType.toLowerCase()} termination effective ${terminationDate}.`);
-        console.log(`TERMINATION_RESULT:${JSON.stringify({ success: true, terminationDate, terminationType, reassignedDirectReports: directReportCount, replacementManager: replacementManager ? `${replacementManager['First Name']} ${replacementManager['Last Name']}` : null })}`);
+        console.log(`TERMINATION_RESULT:${JSON.stringify({ success: true, terminationDate, terminationType, reassignedDirectReports: directReportCount, replacementManager: replacementManager ? `${replacementManager['First Name']} ${replacementManager['Last Name']}` : null, positionDisposition })}`);
         return result;
     } catch (error) {
         console.error('Error during operation:', error.message);
@@ -180,7 +203,7 @@ const deleteEmployee = async (firstName, lastName, terminationDate, terminationT
 };
 
 if (process.argv.length < 6) {
-    console.error('Usage: node deleteEmployee.mjs <firstName> <lastName> <terminationDate> <terminationType: Voluntary|Involuntary|Deceased|Retired> [newManagerFirstName] [newManagerLastName]');
+    console.error('Usage: node deleteEmployee.mjs <firstName> <lastName> <terminationDate> <terminationType> [newManagerFirstName] [newManagerLastName] [positionDisposition] [positionReplacementEmployeeId] [positionReplacementDate]');
     process.exit(1);
 }
 
@@ -190,8 +213,11 @@ const terminationDate = process.argv[4];
 const terminationType = process.argv[5] || '';
 const newManagerFirstName = process.argv[6] || '';
 const newManagerLastName = process.argv[7] || '';
+const positionDispositionType = process.argv[8] || '';
+const positionReplacementEmployeeId = process.argv[9] || '';
+const positionReplacementDate = process.argv[10] || '';
 
-deleteEmployee(firstName, lastName, terminationDate, terminationType, newManagerFirstName, newManagerLastName)
+deleteEmployee(firstName, lastName, terminationDate, terminationType, newManagerFirstName, newManagerLastName, positionDispositionType, positionReplacementEmployeeId, positionReplacementDate)
     .then(() => process.exit(0))
     .catch((error) => {
         console.error(error.message);
