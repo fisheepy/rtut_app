@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, BadgeDollarSign, CircleAlert, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BadgeDollarSign, ShieldCheck } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../shared/api";
 
@@ -110,7 +110,6 @@ export default function SafetyPerformanceAssessment() {
         <div className="overflow-x-auto"><table className="min-w-[1180px] w-full border-collapse text-left text-sm"><thead className="bg-slate-100 text-xs font-black uppercase tracking-wide text-slate-600"><tr><th className="px-4 py-3">Date</th><th className="px-4 py-3">Employee</th><th className="px-4 py-3">Location</th><th className="px-4 py-3">Job Title</th><th className="px-4 py-3">Cause</th><th className="px-4 py-3">Body Area</th><th className="px-4 py-3">Preventive Control Review</th></tr></thead><tbody className="divide-y divide-slate-200">{data.recordableCases.map((row) => <tr className="bg-white align-top" key={`${row.date}-${row.employee}`}><td className="whitespace-nowrap px-4 py-3 font-bold">{row.date}</td><td className="px-4 py-3 font-black text-slate-950">{row.employee}</td><td className="px-4 py-3">{row.location}</td><td className="px-4 py-3">{row.jobTitle}</td><td className="px-4 py-3">{row.cause}</td><td className="px-4 py-3">{row.body}</td><td className="px-4 py-3 font-semibold text-slate-700">{row.controlReview}</td></tr>)}</tbody></table></div>
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-slate-50 p-6"><div className="flex items-center gap-3"><CircleAlert className="h-6 w-6 text-slate-600" /><h2 className="text-lg font-black text-slate-950">Sources &amp; limitations</h2></div><div className="mt-4 grid gap-3">{data.limitations.map((item) => <p className="text-sm leading-6 text-slate-600" key={item}>• {item}</p>)}</div><p className="mt-4 text-xs font-bold text-slate-500">Sources: 2026 Incident Tracker; OSHA Recordable Injury Data 2022–2026, updated December 4, 2026; 2027 renewal information supplied by management.</p></section>
     </div>
   );
 }
