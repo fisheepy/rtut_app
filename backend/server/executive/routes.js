@@ -801,8 +801,8 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const averageSpan = managers.length ? Math.round([...directReportCount.values()].reduce((sum, value) => sum + value, 0) / managers.length * 10) / 10 : 0;
       const managementShare = percent(managers.length, active.length);
       const administrativeShare = percent(administrativeSupport.length, active.length);
-      const organizationScore = managementShare >= 7 && managementShare <= 15 && administrativeShare <= 18 && averageSpan >= 4
-        ? 90 : managementShare >= 5 && managementShare <= 18 && administrativeShare <= 22 ? 80 : 65;
+      const organizationScore = managementShare >= 10 && managementShare <= 17 && administrativeShare <= 10 && averageSpan >= 5 && averageSpan <= 10
+        ? 90 : managementShare >= 7 && managementShare <= 20 && administrativeShare <= 15 && averageSpan >= 4 && averageSpan <= 12 ? 80 : 65;
 
       const ageByName = new Map(AGE_ROSTER_2026.map(row => [normalize(row.name), ageOnDate(row.birthDate)]));
       const technicianRows = active.filter(employee => isTechnicianTurnoverTitle(employee['Job Title'])).map(employee => ({
@@ -863,8 +863,10 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         return terminationDate.startsWith('2026-') && isApprenticeInternTechnicianTitle(employee['Job Title']) && !isExcludedTestEmployee(employee);
       }).map(employee => ({ name: employeeName(employee), jobTitle: clean(employee['Job Title']), location: canonicalTurnoverLocation(employee.Location), terminationDate: dateOnly(employee['Termination Date']), terminationType: clean(employee['Termination Type']) || 'Not Recorded' }));
       const pipelinePopulation = apprenticeRows.length + conversions.length + terminatedApprentices.length;
-      const conversionRate = percent(conversions.length, pipelinePopulation);
-      const apprenticeScore = conversions.length === 0 ? 60 : conversionRate >= 40 ? 95 : conversionRate >= 25 ? 85 : conversionRate >= 10 ? 75 : 65;
+      const resolvedOutcomes = conversions.length + terminatedApprentices.length;
+      const resolvedConversionRate = percent(conversions.length, resolvedOutcomes);
+      const overallPipelineProgressRate = percent(conversions.length, pipelinePopulation);
+      const apprenticeScore = conversions.length === 0 ? 60 : resolvedConversionRate >= 75 ? 100 : resolvedConversionRate >= 60 ? 95 : resolvedConversionRate >= 40 ? 85 : resolvedConversionRate >= 25 ? 75 : 65;
       const overallScore = Math.round(organizationScore * 0.35 + technicianScore * 0.40 + apprenticeScore * 0.25);
 
       return res.json({
@@ -874,7 +876,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           administrativeSupport: administrativeSupport.length, administrativeShare, averageDirectReports: averageSpan,
           managerList: managers.map(employee => ({ name: employeeName(employee), jobTitle: clean(employee['Job Title']), location: canonicalTurnoverLocation(employee.Location), directReports: directReportCount.get(normalize(employeeName(employee))) || 0 })),
           administrativeList: administrativeSupport.map(employee => ({ name: employeeName(employee), jobTitle: clean(employee['Job Title']), location: canonicalTurnoverLocation(employee.Location) })),
-          definition: 'Management-level positions are current employees with at least one active or leave-status direct report. Administrative support is the non-management Office/Admin population, excluding cleaner and maintenance roles.',
+          definition: 'Management-level positions are current employees with at least one active or leave-status direct report. Administrative support is the non-management Office/Admin population, excluding cleaner and maintenance roles. A balanced structure scores 90 when management is 10%–17% of the workforce, administrative support is no more than 10%, and the average span is 5–10 direct reports.',
         },
         technicianCapacity: {
           score: technicianScore, technicians: technicianRows.length, apprentices: apprenticeRows.length,
@@ -884,9 +886,10 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         },
         apprenticePipeline: {
           score: apprenticeScore, conversions: conversions.length, currentApprentices: apprenticeRows.length,
-          terminatedApprentices: terminatedApprentices.length, pipelinePopulation, conversionRate,
+          terminatedApprentices: terminatedApprentices.length, pipelinePopulation, resolvedOutcomes,
+          conversionRate: resolvedConversionRate, resolvedConversionRate, overallPipelineProgressRate,
           conversionRecords: conversions, currentApprenticeMembers: apprenticeRows, terminatedApprenticeMembers: terminatedApprentices,
-          definition: 'A conversion is counted only when a 2026 employment-change record explicitly moves an employee from an Apprentice or Intern Technician title to an experienced Technician / Upfitter title.',
+          definition: 'The primary conversion rate uses resolved outcomes only: converted apprentices divided by converted plus departed apprentices. Current apprentices remain in development and are shown separately. Overall pipeline progress equals converted apprentices divided by the full pipeline population.',
         },
         scoring: [
           { label: 'Organization Structure Balance', weight: 35, score: organizationScore },
