@@ -128,25 +128,10 @@ export default function TalentReadinessAssessment() {
             );
           })}
         </div>
-        <div className="mt-5 overflow-hidden rounded-3xl border border-cyan-200 bg-white shadow-lg">
-          <div className="grid lg:grid-cols-[280px_1fr]">
-            <div className="flex items-center justify-between gap-5 bg-gradient-to-br from-cyan-950 via-blue-950 to-indigo-950 p-7 text-white lg:flex-col lg:justify-center lg:text-center">
-              <div><p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-300">Talent Readiness</p><h3 className="mt-2 text-xl font-black">2026 Final Score</h3></div>
-              <div className="grid h-32 w-32 shrink-0 place-items-center rounded-full border-4 border-cyan-300/70 bg-white/10 shadow-xl"><div><p className="text-5xl font-black leading-none">{talentReadinessScore}</p><p className="mt-1 text-xs font-black text-cyan-200">OUT OF 100</p></div></div>
-              <span className="rounded-full border border-emerald-300/40 bg-emerald-300/15 px-4 py-2 text-xs font-black uppercase tracking-wide text-emerald-100">Strong</span>
-            </div>
-            <div className="p-6">
-              <div><p className="text-xs font-black uppercase tracking-[0.15em] text-slate-500">Weighted score composition</p><h3 className="mt-1 text-xl font-black text-slate-950">Four components build the final result</h3></div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {[
-                  ["Training Completion", 90, 25, "22.5", "border-blue-200 bg-blue-50 text-blue-900"],
-                  ["Workforce Age", 80, 30, "24.0", "border-violet-200 bg-violet-50 text-violet-900"],
-                  ["Bench Strength", 93, 25, "23.3", "border-emerald-200 bg-emerald-50 text-emerald-900"],
-                  ["Internal Mobility", 75, 20, "15.0", "border-amber-200 bg-amber-50 text-amber-900"],
-                ].map(([label, score, weight, contribution, color]) => <div className={`rounded-2xl border p-4 ${color}`} key={String(label)}><div className="flex items-start justify-between gap-3"><div><p className="text-sm font-black">{label}</p><p className="mt-1 text-xs font-bold opacity-70">Score {score}/100 · Weight {weight}%</p></div><div className="text-right"><p className="text-2xl font-black leading-none">{contribution}</p><p className="mt-1 text-[9px] font-black uppercase tracking-wide opacity-70">Weighted points</p></div></div></div>)}
-              </div>
-            </div>
-          </div>
+        <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-cyan-200 bg-cyan-50 px-5 py-4">
+          <div className="flex items-baseline gap-2"><span className="text-xs font-black uppercase tracking-[0.14em] text-cyan-800">Final Talent Readiness Score</span><span className="text-3xl font-black text-cyan-950">{talentReadinessScore}</span><span className="text-sm font-black text-cyan-700">/ 100 · Strong</span></div>
+          <div className="hidden h-7 w-px bg-cyan-200 sm:block" />
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-slate-600"><span>Training 22.5</span><span>Age 24.0</span><span>Bench Strength 23.3</span><span>Internal Mobility 15.0</span></div>
         </div>
       </section>
 
