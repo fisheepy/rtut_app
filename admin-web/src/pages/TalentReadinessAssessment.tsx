@@ -5,7 +5,7 @@ import { api } from "../shared/api";
 
 type BenchStrength = {
   overallScore: number;
-  organization: { score: number; activeEmployees: number; managers: number; managementShare: number; administrativeSupport: number; administrativeShare: number; averageDirectReports: number; definition: string; managerList: Array<{name:string;jobTitle:string;location:string;directReports:number}>; administrativeList: Array<{name:string;jobTitle:string;location:string}> };
+  organization: { score: number; activeEmployees: number; managers: number; managementShare: number; administrativeSupport: number; administrativeShare: number; averageDirectReports: number; definition: string; scoringStandard: string; managerList: Array<{name:string;jobTitle:string;location:string;directReports:number}>; administrativeList: Array<{name:string;jobTitle:string;location:string}> };
   technicianCapacity: { score:number; technicians:number; apprentices:number; medianAge:number|null; ageKnown:number; age60plus:number; age60plusShare:number; locationsWithFewerThanThree:number; definition:string; locations:Array<{location:string;technicians:number;apprentices:number;medianAge:number|null;ageKnown:number;age60plusShare:number;ageBands:{under35:number;age35to49:number;age50to59:number;age60plus:number}}> };
   apprenticePipeline: { score:number; conversions:number; currentApprentices:number; terminatedApprentices:number; pipelinePopulation:number; resolvedOutcomes:number; conversionRate:number; resolvedConversionRate:number; overallPipelineProgressRate:number; definition:string; conversionRecords:Array<{employeeName:string;effectiveDate:string;from:string;to:string}> };
 };
@@ -262,6 +262,10 @@ export default function TalentReadinessAssessment() {
                 <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs font-bold text-slate-500">Structure assessment</p><p className="mt-2 text-2xl font-black text-emerald-800">{benchStrength.organization.score >= 85 ? "Balanced" : benchStrength.organization.score >= 75 ? "Review" : "Priority Review"}</p><p className="text-xs font-bold text-slate-500">based on workforce mix and span</p></div>
               </div>
               <p className="mt-4 text-xs leading-5 text-slate-500">{benchStrength.organization.definition}</p>
+              <div className="mt-4 rounded-xl border-2 border-emerald-300 bg-emerald-50 px-5 py-4 shadow-sm">
+                <p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-800">Royal Management Structure Scoring Standard</p>
+                <p className="mt-2 text-sm font-bold leading-6 text-emerald-950">A balanced structure scores <span className="font-black">90 / 100</span> when management is <span className="rounded bg-white px-1.5 py-0.5 font-black">10%–17%</span> of the workforce, administrative support is <span className="rounded bg-white px-1.5 py-0.5 font-black">no more than 10%</span>, and the average span is <span className="rounded bg-white px-1.5 py-0.5 font-black">5–10 direct reports</span>.</p>
+              </div>
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-slate-200">

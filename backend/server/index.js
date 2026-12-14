@@ -2239,7 +2239,7 @@ app.post('/api/authentication', async (req, res) => {
 });
 
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, environment: policy.environment, node: process.version, revision: process.env.SOURCE_COMMIT || process.env.HEROKU_BUILD_COMMIT || 'local', time: new Date().toISOString(), dataReconciliation: 'talent-bench-strength-2026-12-14' })
+  res.json({ ok: true, environment: policy.environment, node: process.version, revision: process.env.SOURCE_COMMIT || process.env.HEROKU_BUILD_COMMIT || 'local', time: new Date().toISOString(), dataReconciliation: 'talent-structure-standard-2026-12-14' })
 })
 
 // ======= 每日定时任务（07:05 ET；可改 .env DIGEST_CRON） =======

@@ -876,7 +876,8 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           administrativeSupport: administrativeSupport.length, administrativeShare, averageDirectReports: averageSpan,
           managerList: managers.map(employee => ({ name: employeeName(employee), jobTitle: clean(employee['Job Title']), location: canonicalTurnoverLocation(employee.Location), directReports: directReportCount.get(normalize(employeeName(employee))) || 0 })),
           administrativeList: administrativeSupport.map(employee => ({ name: employeeName(employee), jobTitle: clean(employee['Job Title']), location: canonicalTurnoverLocation(employee.Location) })),
-          definition: 'Management-level positions are current employees with at least one active or leave-status direct report. Administrative support is the non-management Office/Admin population, excluding cleaner and maintenance roles. A balanced structure scores 90 when management is 10%–17% of the workforce, administrative support is no more than 10%, and the average span is 5–10 direct reports.',
+          definition: 'Management-level positions are current employees with at least one active or leave-status direct report. Administrative support is the non-management Office/Admin population, excluding cleaner and maintenance roles.',
+          scoringStandard: 'A balanced structure scores 90 when management is 10%–17% of the workforce, administrative support is no more than 10%, and the average span is 5–10 direct reports.',
         },
         technicianCapacity: {
           score: technicianScore, technicians: technicianRows.length, apprentices: apprenticeRows.length,
