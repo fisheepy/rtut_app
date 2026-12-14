@@ -927,7 +927,8 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         location: canonicalTurnoverLocation(employee.Location),
         age: ageByName.get(normalize(employeeName(employee))) ?? null,
       }));
-      const technicianLocations = [...new Set([...technicianRows, ...apprenticeRows].map(row => row.location))].sort().map(location => {
+      const technicianFacilityLocations = ['Cleveland', 'Dearborn', 'Gaylord', 'Grand Rapids', 'Hudsonville', 'Warren', 'Wixom'];
+      const technicianLocations = technicianFacilityLocations.map(location => {
         const technicians = technicianRows.filter(row => row.location === location);
         const apprentices = apprenticeRows.filter(row => row.location === location);
         const ages = technicians.map(row => row.age).filter(Number.isFinite);
