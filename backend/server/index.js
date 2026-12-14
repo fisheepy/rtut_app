@@ -2258,8 +2258,12 @@ const server = app.listen(Number(process.env.PORT || port), process.env.HOST || 
       const reconciliationClient = new MongoClient(uri, { serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true } });
       try {
         await reconciliationClient.connect();
-        const summary = await ensureNovemberSalaryEmploymentChanges(reconciliationClient.db(database_name));
+        const reconciliationDb = reconciliationClient.db(database_name);
+        const summary = await ensureNovemberSalaryEmploymentChanges(reconciliationDb);
         console.log('November 1 salary Employment Change reconciliation complete:', summary);
+        const { backfillEmploymentHistory } = await import('./employmentCycles.mjs');
+        const employmentHistorySummary = await backfillEmploymentHistory(reconciliationDb);
+        console.log('Employment-cycle and termination-event reconciliation complete:', employmentHistorySummary);
       } catch (error) {
         console.error('Unable to reconcile November 1 salary Employment Change records:', error);
       } finally {

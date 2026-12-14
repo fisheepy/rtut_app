@@ -2,6 +2,7 @@ import { MongoClient, ObjectId } from 'mongodb';
 import { DateTime } from 'luxon';
 import { updateEmployeeToNovuSubscriber } from './novuUtilities.mjs';
 import { employeeMatchReasons } from './employeeDuplicate.mjs';
+import { buildTerminationEvent, createNextEmploymentCycle, ensureCurrentEmploymentCycle } from './employmentCycles.mjs';
 
 import runtime from './runtimePolicy.js';
 const { uri: MONGODB_URI, databaseName: database_name } = runtime.databaseConfig();
@@ -745,6 +746,52 @@ export async function addNewEmployee(newEmployee) {
         if (newEmployee.duplicateDecision === 'reactivate') {
           const previousHireDate = newEmployee.previousHireDate || cleanValue(duplicateCheck['Hire Date']);
           const previousTerminationDate = newEmployee.previousTerminationDate || cleanValue(duplicateCheck['Termination Date']);
+          const priorCycle = await ensureCurrentEmploymentCycle(db, duplicateCheck);
+          if (previousTerminationDate) {
+            const priorTerminationEvent = buildTerminationEvent({
+              employeeId: duplicateCheck._id,
+              employmentCycleId: priorCycle._id,
+              employee: duplicateCheck,
+              terminationDate: previousTerminationDate,
+              terminationType: cleanValue(duplicateCheck['Termination Type']) || 'Not Recorded',
+              directReportCount: Number(duplicateCheck['Termination Reassigned Direct Reports'] || 0),
+              preEmploymentCancellation: duplicateCheck['Pre-Employment Cancellation'] === true,
+            });
+            await db.collection('employee_termination_events').updateOne(
+              { employeeId: String(duplicateCheck._id), employmentCycleId: priorCycle._id, terminationDate: previousTerminationDate },
+              { $setOnInsert: priorTerminationEvent },
+              { upsert: true },
+            );
+          }
+          await db.collection('employee_employment_cycles').updateOne(
+            { _id: priorCycle._id },
+            { $set: {
+              status: duplicateCheck['Pre-Employment Cancellation'] ? 'Cancelled Before Start' : 'Terminated',
+              endDate: previousTerminationDate,
+              endType: cleanValue(duplicateCheck['Termination Type']),
+              endingSnapshot: {
+                jobTitle: cleanValue(duplicateCheck['Job Title']),
+                homeDepartment: cleanValue(duplicateCheck['Home Department']),
+                location: cleanValue(duplicateCheck.Location),
+                supervisorFirstName: cleanValue(duplicateCheck['Supervisor First Name']),
+                supervisorLastName: cleanValue(duplicateCheck['Supervisor Last Name']),
+              },
+              updatedAt: new Date(),
+            } },
+          );
+          const rehireCycle = await createNextEmploymentCycle(db, duplicateCheck._id, {
+            ...duplicateCheck,
+            'First Name': newEmployee.firstName,
+            'Last Name': newEmployee.lastName,
+            'Hire Date': newEmployee.hireDate,
+            'Job Title': newEmployee.jobTitle,
+            'Home Department': newEmployee.homeDepartment,
+            Location: newEmployee.location,
+            'Supervisor First Name': newEmployee.supervisorFirstName,
+            'Supervisor Last Name': newEmployee.supervisorLastName,
+            'Worker Category': newEmployee.workCategory,
+            'Pay Category': newEmployee.payCategory,
+          }, { hireDate: newEmployee.hireDate, reason: 'Employee reactivated in Company App' });
           const hrPlatformCollection = db.collection('employee_hr_platform');
           const oldHrPlatformRecord = await hrPlatformCollection.findOne({ employeeId: String(duplicateCheck._id) });
           if (oldHrPlatformRecord) {
@@ -787,6 +834,7 @@ export async function addNewEmployee(newEmployee) {
               "Is Rehire": true,
               "Previous Hire Date": previousHireDate,
               "Previous Termination Date": previousTerminationDate,
+              "Current Employment Cycle ID": rehireCycle._id,
             },
           },
         );
@@ -850,6 +898,11 @@ export async function addNewEmployee(newEmployee) {
     };
 
     const result = await collection.insertOne(employeeDocument);
+    const firstCycle = await createNextEmploymentCycle(db, result.insertedId, employeeDocument, {
+      hireDate: newEmployee.hireDate,
+      reason: newEmployee.isRehire ? 'New employee record created with prior employment history' : 'Initial Company App hire',
+    });
+    await collection.updateOne({ _id: result.insertedId }, { $set: { 'Current Employment Cycle ID': firstCycle._id } });
     console.log(`New employee added: ${employeeDocument['First Name']} ${employeeDocument['Last Name']}`);
 
     // Update the new employee to Novu subscriber

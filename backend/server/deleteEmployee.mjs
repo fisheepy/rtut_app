@@ -1,4 +1,5 @@
 import { MongoClient } from 'mongodb';
+import { buildTerminationEvent, ensureCurrentEmploymentCycle } from './employmentCycles.mjs';
 
 const username = process.env.MONGODB_USERNAME;
 const password = process.env.MONGODB_PASSWORD;
@@ -105,6 +106,34 @@ const deleteEmployee = async (firstName, lastName, terminationDate, terminationT
         const session = client.startSession();
         try {
             await session.withTransaction(async () => {
+                const currentCycle = await ensureCurrentEmploymentCycle(db, employeeToDelete, { session });
+                const terminationEvent = buildTerminationEvent({
+                    employeeId: employeeToDelete._id,
+                    employmentCycleId: currentCycle._id,
+                    employee: employeeToDelete,
+                    terminationDate,
+                    terminationType,
+                    directReportCount,
+                    replacementManager,
+                    preEmploymentCancellation,
+                });
+                await db.collection('employee_termination_events').updateOne(
+                    { employeeId: String(employeeToDelete._id), employmentCycleId: currentCycle._id, terminationDate },
+                    { $setOnInsert: terminationEvent },
+                    { upsert: true, session },
+                );
+                await db.collection('employee_employment_cycles').updateOne(
+                    { _id: currentCycle._id },
+                    { $set: {
+                        status: preEmploymentCancellation ? 'Cancelled Before Start' : 'Terminated',
+                        endDate: terminationDate,
+                        endType: terminationType,
+                        endingSnapshot: terminationEvent.employeeSnapshot,
+                        terminationEventId: terminationEvent.eventId,
+                        updatedAt: new Date(),
+                    } },
+                    { session },
+                );
                 if (replacementManager) {
                     await collection.updateMany(directReportFilter, { $set: {
                         'Supervisor First Name': replacementManager['First Name'],
@@ -125,6 +154,7 @@ const deleteEmployee = async (firstName, lastName, terminationDate, terminationT
                         'Termination Reassigned Direct Reports': directReportCount,
                         'Pre-Employment Cancellation': preEmploymentCancellation,
                         'Pre-Employment Cancellation Reason': preEmploymentCancellation ? 'Candidate withdrew before starting employment' : '',
+                        'Current Employment Cycle ID': currentCycle._id,
                     } },
                     { session },
                 );
