@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, BriefcaseBusiness, GraduationCap, Network, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, GraduationCap, Network, ShieldCheck, Sparkles, UsersRound, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../shared/api";
+
+type TechnicianMember = { name:string; jobTitle:string; location:string; age:number|null };
 
 type BenchStrength = {
   overallScore: number;
   organization: { score: number; activeEmployees: number; managers: number; managementShare: number; administrativeSupport: number; administrativeShare: number; averageDirectReports: number; definition: string; scoringStandard: string; managerList: Array<{name:string;jobTitle:string;location:string;directReports:number}>; administrativeList: Array<{name:string;jobTitle:string;location:string}> };
-  technicianCapacity: { score:number; technicians:number; apprentices:number; medianAge:number|null; ageKnown:number; age60plus:number; age60plusShare:number; locationsWithFewerThanThree:number; definition:string; locations:Array<{location:string;technicians:number;apprentices:number;medianAge:number|null;ageKnown:number;age60plusShare:number;ageBands:{under35:number;age35to49:number;age50to59:number;age60plus:number}}> };
+  technicianCapacity: { score:number; technicians:number; apprentices:number; medianAge:number|null; ageKnown:number; age60plus:number; age60plusShare:number; locationsWithFewerThanThree:number; definition:string; locations:Array<{location:string;technicians:number;apprentices:number;medianAge:number|null;ageKnown:number;age60plusShare:number;ageBands:{under35:number;age35to49:number;age50to59:number;age60plus:number};members:TechnicianMember[];apprenticeMembers:TechnicianMember[]}> };
   apprenticePipeline: { score:number; conversions:number; currentApprentices:number; terminatedApprentices:number; pipelinePopulation:number; resolvedOutcomes:number; conversionRate:number; resolvedConversionRate:number; overallPipelineProgressRate:number; definition:string; conversionRecords:Array<{employeeName:string;effectiveDate:string;from:string;to:string}> };
 };
 
@@ -62,6 +64,7 @@ export default function TalentReadinessAssessment() {
   const annualAssessmentPath = `/executive-intelligence/annual-assessment/2026${versionSuffix}`;
   const [benchStrength, setBenchStrength] = useState<BenchStrength | null>(null);
   const [benchError, setBenchError] = useState("");
+  const [technicianDetail, setTechnicianDetail] = useState<{ title:string; members:TechnicianMember[] } | null>(null);
   useEffect(() => {
     api.get<BenchStrength>(`/executive/annual-assessment/2026/talent-readiness/bench-strength${versionSuffix}`)
       .then((response) => setBenchStrength(response.data))
@@ -270,7 +273,14 @@ export default function TalentReadinessAssessment() {
 
             <div className="overflow-hidden rounded-2xl border border-slate-200">
               <div className="bg-slate-100 px-5 py-4"><h3 className="text-xl font-black text-slate-950">Technician Capacity and Age Mix by Location</h3><p className="mt-1 text-xs leading-5 text-slate-600">Age bands apply to experienced technicians. Apprentices are shown separately.</p></div>
-              <div className="overflow-x-auto"><table className="min-w-[980px] w-full border-collapse text-left text-sm"><thead className="bg-white text-[10px] font-black uppercase tracking-wide text-slate-500"><tr>{["Location","Experienced Techs","Apprentices","Under 35","35–49","50–59","60+","Median Age","60+ Share"].map(header=><th className="px-4 py-3" key={header}>{header}</th>)}</tr></thead><tbody className="divide-y divide-slate-200">{benchStrength.technicianCapacity.locations.map(row=><tr className="bg-white" key={row.location}><td className="px-4 py-3 font-black text-slate-950">{row.location}</td><td className="px-4 py-3 font-black text-emerald-800">{row.technicians}</td><td className="px-4 py-3 font-bold text-blue-700">{row.apprentices}</td><td className="px-4 py-3">{row.ageBands.under35}</td><td className="px-4 py-3">{row.ageBands.age35to49}</td><td className="px-4 py-3">{row.ageBands.age50to59}</td><td className="px-4 py-3">{row.ageBands.age60plus}</td><td className="px-4 py-3 font-bold">{row.medianAge ?? "—"}</td><td className="px-4 py-3 font-bold">{row.age60plusShare.toFixed(1)}%</td></tr>)}</tbody></table></div>
+              <div className="overflow-x-auto"><table className="min-w-[980px] w-full border-collapse text-left text-sm"><thead className="bg-white text-[10px] font-black uppercase tracking-wide text-slate-500"><tr>{["Location","Experienced Techs","Apprentices","Under 35","35–49","50–59","60+","Median Age","60+ Share"].map(header=><th className="px-4 py-3" key={header}>{header}</th>)}</tr></thead><tbody className="divide-y divide-slate-200">{benchStrength.technicianCapacity.locations.map(row=>{
+                const countButton = (label:string, members:TechnicianMember[], colorClass:string) => <button className={`font-black underline decoration-2 underline-offset-4 disabled:no-underline ${members.length ? colorClass : "cursor-default text-slate-400"}`} disabled={!members.length} onClick={() => setTechnicianDetail({ title: `${row.location} · ${label}`, members })} type="button">{members.length}</button>;
+                const under35 = row.members.filter(member => member.age != null && member.age < 35);
+                const age35to49 = row.members.filter(member => member.age != null && member.age >= 35 && member.age <= 49);
+                const age50to59 = row.members.filter(member => member.age != null && member.age >= 50 && member.age <= 59);
+                const age60plus = row.members.filter(member => member.age != null && member.age >= 60);
+                return <tr className="bg-white" key={row.location}><td className="px-4 py-3 font-black text-slate-950">{row.location}</td><td className="px-4 py-3">{countButton("Experienced Technicians", row.members, "text-emerald-800 hover:text-emerald-950")}</td><td className="px-4 py-3">{countButton("Apprentices", row.apprenticeMembers, "text-blue-700 hover:text-blue-950")}</td><td className="px-4 py-3">{countButton("Experienced Technicians Under 35", under35, "text-indigo-700 hover:text-indigo-950")}</td><td className="px-4 py-3">{countButton("Experienced Technicians Age 35–49", age35to49, "text-indigo-700 hover:text-indigo-950")}</td><td className="px-4 py-3">{countButton("Experienced Technicians Age 50–59", age50to59, "text-indigo-700 hover:text-indigo-950")}</td><td className="px-4 py-3">{countButton("Experienced Technicians Age 60+", age60plus, "text-indigo-700 hover:text-indigo-950")}</td><td className="px-4 py-3 font-bold">{row.medianAge ?? "—"}</td><td className="px-4 py-3 font-bold">{row.age60plusShare.toFixed(1)}%</td></tr>;
+              })}</tbody></table></div>
               <div className="border-t border-slate-200 bg-slate-50 px-5 py-4 text-xs leading-5 text-slate-600">{benchStrength.technicianCapacity.definition} {benchStrength.technicianCapacity.locationsWithFewerThanThree} location(s) currently have fewer than three experienced technicians.</div>
             </div>
 
@@ -292,6 +302,13 @@ export default function TalentReadinessAssessment() {
           {["Internal promotions", "Expanded responsibility", "Internal transfers", "Critical roles filled internally"].map((label) => <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4" key={label}><p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p><p className="mt-3 text-xl font-black text-slate-400">Pending review</p></div>)}
         </div>
       </section>
+
+      {technicianDetail && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setTechnicianDetail(null)} role="presentation">
+        <section aria-modal="true" className="max-h-[85vh] w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">
+          <div className="flex items-start justify-between gap-4 bg-gradient-to-r from-emerald-950 to-cyan-900 px-6 py-5 text-white"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-200">Technician detail</p><h3 className="mt-1 text-xl font-black">{technicianDetail.title}</h3><p className="mt-1 text-sm text-emerald-100">{technicianDetail.members.length} employee{technicianDetail.members.length === 1 ? "" : "s"}</p></div><button aria-label="Close employee list" className="rounded-full bg-white/10 p-2 hover:bg-white/20" onClick={() => setTechnicianDetail(null)} type="button"><X className="h-5 w-5" /></button></div>
+          <div className="max-h-[65vh] overflow-auto"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-slate-100 text-[10px] font-black uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Employee</th><th className="px-5 py-3">Job Title</th><th className="px-5 py-3">Location</th><th className="px-5 py-3">Age</th></tr></thead><tbody className="divide-y divide-slate-200">{technicianDetail.members.map((member,index)=><tr key={`${member.name}-${index}`}><td className="px-5 py-3 font-black text-slate-950">{member.name}</td><td className="px-5 py-3 text-slate-700">{member.jobTitle}</td><td className="px-5 py-3 text-slate-700">{member.location}</td><td className="px-5 py-3 font-bold text-slate-900">{member.age ?? "Not available"}</td></tr>)}</tbody></table></div>
+        </section>
+      </div>}
 
     </div>
   );
