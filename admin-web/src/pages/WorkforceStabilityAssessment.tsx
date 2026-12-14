@@ -4,7 +4,7 @@ import {
   AlertTriangle,
   X,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../shared/api";
 
 type TurnoverEvent = {
@@ -183,6 +183,10 @@ const scoreStyle = (score: number) =>
         : "bg-rose-50 text-rose-800 border-rose-200";
 
 export default function WorkforceStabilityAssessment() {
+  const [searchParams] = useSearchParams();
+  const selectedVersion = searchParams.get("version");
+  const versionSuffix = selectedVersion ? `?version=${encodeURIComponent(selectedVersion)}` : "";
+  const annualAssessmentPath = `/executive-intelligence/annual-assessment/2026${versionSuffix}`;
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [error, setError] = useState("");
   const [turnoverDetail, setTurnoverDetail] = useState<{
@@ -196,7 +200,7 @@ export default function WorkforceStabilityAssessment() {
 
   useEffect(() => {
     api
-      .get<Analysis>("/executive/annual-assessment/2026/workforce-stability")
+      .get<Analysis>(`/executive/annual-assessment/2026/workforce-stability${versionSuffix}`)
       .then((response) => setAnalysis(response.data))
       .catch((requestError) =>
         setError(
@@ -205,14 +209,14 @@ export default function WorkforceStabilityAssessment() {
             : "Unable to load Workforce Stability.",
         ),
       );
-  }, []);
+  }, [versionSuffix]);
 
   if (error)
     return (
       <div className="mx-auto max-w-5xl p-8">
         <Link
           className="font-bold text-indigo-700"
-          to="/executive-intelligence/annual-assessment/2026"
+          to={annualAssessmentPath}
         >
           ← Back to Annual Assessment
         </Link>
@@ -265,7 +269,7 @@ export default function WorkforceStabilityAssessment() {
       <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 p-7 text-white shadow-xl sm:p-9">
         <Link
           className="inline-flex items-center gap-2 text-sm font-bold text-cyan-200 hover:text-white"
-          to="/executive-intelligence/annual-assessment/2026"
+          to={annualAssessmentPath}
         >
           <ArrowLeft className="h-4 w-4" /> Back to 2026 Annual Assessment
         </Link>

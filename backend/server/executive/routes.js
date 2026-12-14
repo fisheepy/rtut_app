@@ -7,6 +7,7 @@ const TURNOVER_Q3_2026_EMPLOYEE_BASE = require('./turnoverQ3EmployeeBase.json');
 const { findEmployeeMatches } = require('./employeeMatcher');
 const { ensureNovemberSalaryEmploymentChanges } = require('../hrPlatform/novemberSalaryBackfill');
 const AGE_ROSTER_2026 = require('./ageRoster2026.json');
+const { createAnnualSnapshotDocument, loadAnnualSnapshot, snapshotMeta, snapshotSection } = require('./annualSnapshots');
 
 const clean = value => value == null ? '' : String(value).trim();
 const normalize = value => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -296,6 +297,33 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
   const createClient = () => new MongoClient(uri, { serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true } });
   router.use(requireExecutiveSession);
 
+  const isMyra = req => clean(req.adminSession?.email).toLowerCase() === 'myu@royaltrailersales.com';
+  const draftRequested = req => req.query?.draft === '1' && isMyra(req);
+  const fetchDraftSection = async (req, path) => {
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const separator = path.includes('?') ? '&' : '?';
+    const response = await fetch(`${origin}${path}${separator}draft=1`, { headers: { cookie: clean(req.headers.cookie) } });
+    if (!response.ok) throw new Error(`Draft section ${path} returned ${response.status}.`);
+    return response.json();
+  };
+
+  router.get('/annual-assessment/2026', async (req, res, next) => {
+    if (draftRequested(req)) return next();
+    const client = createClient();
+    try {
+      await client.connect();
+      const snapshot = await loadAnnualSnapshot(client.db(databaseName), 2026, req.query?.version);
+      const response = snapshotSection(snapshot, 'assessment');
+      if (response) return res.json(response);
+      return next();
+    } catch (error) {
+      console.error('Unable to load the published Annual Assessment snapshot:', error);
+      return next();
+    } finally {
+      await client.close().catch(() => {});
+    }
+  });
+
   router.get('/annual-assessment/2026', (req, res) => {
     if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
       return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
@@ -324,6 +352,73 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     });
   });
 
+  router.get('/annual-assessment/2026/snapshots', async (req, res) => {
+    const client = createClient();
+    try {
+      await client.connect();
+      const versions = await client.db(databaseName).collection('executive_annual_assessment_snapshots')
+        .find({ year: 2026 }, { projection: { data: 0 } }).sort({ version: -1 }).toArray();
+      return res.json({
+        year: 2026,
+        canPublish: isMyra(req),
+        hasPublishedSnapshot: versions.length > 0,
+        latestVersion: versions[0]?.version || null,
+        versions: versions.map(snapshotMeta),
+      });
+    } catch (error) {
+      console.error('Unable to load Annual Assessment snapshot versions:', error);
+      return res.status(500).json({ error: 'Unable to load the Annual Assessment version history.' });
+    } finally {
+      await client.close().catch(() => {});
+    }
+  });
+
+  router.post('/annual-assessment/2026/snapshots/publish', async (req, res) => {
+    if (!isMyra(req)) return res.status(403).json({ error: 'Only Myra Yu can publish the 2026 Annual Assessment.' });
+    const revisionNote = clean(req.body?.revisionNote);
+    const client = createClient();
+    try {
+      const [assessment, workforceStability, benchStrength, overview] = await Promise.all([
+        fetchDraftSection(req, '/api/executive/annual-assessment/2026'),
+        fetchDraftSection(req, '/api/executive/annual-assessment/2026/workforce-stability'),
+        fetchDraftSection(req, '/api/executive/annual-assessment/2026/talent-readiness/bench-strength'),
+        fetchDraftSection(req, '/api/executive/overview'),
+      ]);
+      await client.connect();
+      const db = client.db(databaseName);
+      const collection = db.collection('executive_annual_assessment_snapshots');
+      await collection.createIndex({ year: 1, version: 1 }, { unique: true });
+      const latest = await collection.find({ year: 2026 }).sort({ version: -1 }).limit(1).next();
+      const version = (latest?.version || 0) + 1;
+      const document = createAnnualSnapshotDocument({
+        year: 2026,
+        version,
+        publishedBy: req.adminSession?.email,
+        revisionNote,
+        sourceCommit: process.env.HEROKU_SLUG_COMMIT || '',
+        data: {
+          assessment,
+          workforceStability,
+          benchStrength,
+          overviewTurnover: overview.turnover,
+        },
+      });
+      await collection.insertOne(document);
+      if (latest) {
+        await collection.updateOne(
+          { _id: latest._id },
+          { $set: { status: 'Superseded', supersededAt: document.publishedAt, supersededByVersion: version } },
+        );
+      }
+      return res.status(201).json({ snapshot: snapshotMeta(document), revisionNote: document.revisionNote });
+    } catch (error) {
+      console.error('Unable to publish Annual Assessment snapshot:', error);
+      return res.status(500).json({ error: 'The Annual Assessment snapshot could not be published. No existing version was changed.' });
+    } finally {
+      await client.close().catch(() => {});
+    }
+  });
+
   router.get('/annual-assessment/2026/workforce-stability', async (req, res) => {
     if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
       return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
@@ -332,6 +427,11 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     try {
       await client.connect();
       const db = client.db(databaseName);
+      if (!draftRequested(req)) {
+        const snapshot = await loadAnnualSnapshot(db, 2026, req.query?.version);
+        const response = snapshotSection(snapshot, 'workforceStability');
+        if (response) return res.json(response);
+      }
       const [employees, terminationRecords, employmentChanges] = await Promise.all([
         db.collection('employees').find({}).toArray(),
         db.collection('employee_hr_termination').find({}).toArray(),
@@ -630,6 +730,11 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     try {
       await client.connect();
       const db = client.db(databaseName);
+      if (!draftRequested(req)) {
+        const snapshot = await loadAnnualSnapshot(db, 2026, req.query?.version);
+        const response = snapshotSection(snapshot, 'benchStrength');
+        if (response) return res.json(response);
+      }
       const [employees, employmentChanges] = await Promise.all([
         db.collection('employees').find({}).toArray(),
         db.collection('employee_hr_employment_change').find({}).toArray(),
@@ -877,6 +982,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     try {
       await client.connect();
       const db = client.db(databaseName);
+      const annualSnapshot = draftRequested(req) ? null : await loadAnnualSnapshot(db, 2026, req.query?.version);
       const novemberBackfill = await ensureNovemberSalaryEmploymentChanges(db);
       if (novemberBackfill.inserted || novemberBackfill.updated || novemberBackfill.employeesNotFound.length) console.info('November 1 salary Employment Change reconciliation:', novemberBackfill);
       const trainingDataLive = easternDateKey() >= '2027-01-01';
@@ -1239,16 +1345,16 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           completionRate: trainingAssigned ? Math.round(trainingCompleted / trainingAssigned * 100) : null,
           locations: trainingLocationRows,
         },
-        turnover: {
+        turnover: annualSnapshot?.data?.overviewTurnover ? structuredClone(annualSnapshot.data.overviewTurnover) : {
           year: turnoverYear,
           q1: { status: 'Not Loaded', label: 'Q1 2026' },
           q2: { status: 'Not Loaded', label: 'Q2 2026' },
           q3: { status: 'Final', label: 'Q3 2026', asOf: '2026-09-30', summary: turnoverSummary(q3TurnoverRows), locations: q3TurnoverRows, events: TURNOVER_Q3_2026_EVENTS, baseEmployees: TURNOVER_Q3_2026_EMPLOYEE_BASE },
-          q4: { status: easternDateKey() >= '2027-01-01' ? 'Final' : easternDateKey() >= '2026-12-31' ? 'Ready for Review' : 'Pending Quarter End', label: 'Q4 2026' },
-          ytd: { status: easternDateKey() >= '2027-01-01' ? 'Final Annual' : 'Current', label: easternDateKey() >= '2027-01-01' ? '2026 Final Annual' : '2026 Year to Date', asOf: turnoverAsOf, summary: turnoverSummary(ytdTurnoverRows), locations: ytdTurnoverRows, events: ytdTurnoverEvents, baseEmployees: ytdBaseEmployees },
+          q4: { status: easternDateKey() >= '2026-12-31' ? 'Ready for Review' : 'Pending Quarter End', label: 'Q4 2026' },
+          ytd: { status: easternDateKey() >= '2027-01-01' ? 'Draft — Year-End Review' : 'Current', label: easternDateKey() >= '2027-01-01' ? '2026 Annual Draft' : '2026 Year to Date', asOf: turnoverAsOf, summary: turnoverSummary(ytdTurnoverRows), locations: ytdTurnoverRows, events: ytdTurnoverEvents, baseEmployees: ytdBaseEmployees },
           partsService: {
             q3: { status: 'Final', label: 'Q3 2026', asOf: '2026-09-30', summary: turnoverSummary(partsServiceQ3Rows), locations: partsServiceQ3Rows, events: partsServiceQ3Events, baseEmployees: partsServiceQ3Employees },
-            ytd: { status: easternDateKey() >= '2027-01-01' ? 'Final Annual' : 'Current', label: easternDateKey() >= '2027-01-01' ? '2026 Final Annual' : '2026 Year to Date', asOf: turnoverAsOf, summary: turnoverSummary(partsServiceYtdRows), locations: partsServiceYtdRows, events: partsServiceYtdEvents, baseEmployees: ytdBaseEmployees.filter(employee => isPartsServiceFacilityEmployee(employee, partsServiceClassificationsByTitle)) },
+            ytd: { status: easternDateKey() >= '2027-01-01' ? 'Draft — Year-End Review' : 'Current', label: easternDateKey() >= '2027-01-01' ? '2026 Annual Draft' : '2026 Year to Date', asOf: turnoverAsOf, summary: turnoverSummary(partsServiceYtdRows), locations: partsServiceYtdRows, events: partsServiceYtdEvents, baseEmployees: ytdBaseEmployees.filter(employee => isPartsServiceFacilityEmployee(employee, partsServiceClassificationsByTitle)) },
           },
           excluded: {
             leave: 'Leave-status employees remain in the employee denominator and are not counted as turnover.',
@@ -1261,6 +1367,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           },
           unclassifiedTurnovers,
         },
+        annualAssessmentSnapshot: snapshotMeta(annualSnapshot),
         openLeaveCases: leaves.filter(record => record.active === true).length,
         openInjuryCases: injuryDataLive ? injuries.filter(record => !record.closedAt).length : 0,
         unfinishedEmploymentChanges: changes.filter(employmentChangeIncomplete).length,

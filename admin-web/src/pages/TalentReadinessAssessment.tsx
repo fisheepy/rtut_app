@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, GraduationCap, Network, ShieldCheck, Sparkles, UsersRound } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../shared/api";
 
 type BenchStrength = {
@@ -56,13 +56,17 @@ const criticalRoleAgeRows = [
 ] as const;
 
 export default function TalentReadinessAssessment() {
+  const [searchParams] = useSearchParams();
+  const selectedVersion = searchParams.get("version");
+  const versionSuffix = selectedVersion ? `?version=${encodeURIComponent(selectedVersion)}` : "";
+  const annualAssessmentPath = `/executive-intelligence/annual-assessment/2026${versionSuffix}`;
   const [benchStrength, setBenchStrength] = useState<BenchStrength | null>(null);
   const [benchError, setBenchError] = useState("");
   useEffect(() => {
-    api.get<BenchStrength>("/executive/annual-assessment/2026/talent-readiness/bench-strength")
+    api.get<BenchStrength>(`/executive/annual-assessment/2026/talent-readiness/bench-strength${versionSuffix}`)
       .then((response) => setBenchStrength(response.data))
       .catch((error) => setBenchError(error instanceof Error ? error.message : "Unable to load the analysis."));
-  }, []);
+  }, [versionSuffix]);
   const components = baseComponents.map(component => component.number === "3" && benchStrength ? {
     ...component,
     score: benchStrength.overallScore,
@@ -73,7 +77,7 @@ export default function TalentReadinessAssessment() {
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-cyan-950 to-blue-950 px-7 py-9 text-white shadow-xl">
         <div className="absolute -right-16 -top-16 h-72 w-72 rounded-full bg-cyan-400/20 blur-3xl" />
         <div className="relative">
-          <Link className="inline-flex items-center gap-2 text-sm font-bold text-cyan-200 hover:text-white" to="/executive-intelligence/annual-assessment/2026"><ArrowLeft className="h-4 w-4" /> Back to Annual Assessment</Link>
+          <Link className="inline-flex items-center gap-2 text-sm font-bold text-cyan-200 hover:text-white" to={annualAssessmentPath}><ArrowLeft className="h-4 w-4" /> Back to Annual Assessment</Link>
           <p className="mt-7 text-xs font-black uppercase tracking-[0.18em] text-cyan-300">2026 Human Capital Assessment</p>
           <h1 className="mt-2 text-3xl font-black sm:text-4xl">Talent Readiness</h1>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-200">Does Royal have enough qualified, prepared, and developing talent to support today’s operation and tomorrow’s growth?</p>
