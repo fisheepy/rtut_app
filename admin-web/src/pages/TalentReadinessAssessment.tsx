@@ -19,7 +19,7 @@ type BenchStrength = {
 const baseComponents = [
   { number: "1", title: "Training Completion Rate", weight: 25, score: 90, result: "90.2% company completion", detailId: "training-completion-detail", icon: GraduationCap, color: "#2563eb", question: "Are employees completing the training assigned to them?", measures: ["Company completion rate", "Completion rate by location", "Assigned versus completed training", "Locations requiring follow-up"] },
   { number: "2", title: "Workforce Age Distribution", weight: 30, score: 80, result: "Median age 45 · 15.1% age 60+", detailId: "workforce-age-detail", icon: UsersRound, color: "#7c3aed", question: "Does Royal have a sustainable age mix and a plan to transfer knowledge in critical roles?", measures: ["Company age distribution", "Median workforce age", "Employees age 60 and older", "Critical-role aging exposure"] },
-  { number: "3", title: "Management & Technical Bench Strength", weight: 25, score: null as number | null, result: "Pending review", detailId: "bench-strength-detail", icon: Network, color: "#059669", question: "Does Royal have the right organizational balance, technician capacity, and apprentice development pipeline?", measures: ["Management and administrative support mix", "Technician capacity by location", "Technician age mix", "Apprentice-to-Technician development"] },
+  { number: "3", title: "Management Structure Balance", weight: 25, score: null as number | null, result: "Pending review", detailId: "bench-strength-detail", icon: Network, color: "#059669", question: "Does Royal have a balanced management structure and appropriate administrative support?", measures: ["Management share of workforce", "Administrative support share", "Average span of control", "Management structure balance"] },
   { number: "4", title: "Internal Development & Mobility", weight: 20, score: 75, result: "Developing internal-mobility foundation", detailId: "internal-development-detail", icon: Sparkles, color: "#d97706", question: "Is Royal developing and using internal talent?", measures: ["Internal promotions", "Expanded-responsibility changes", "Internal transfers", "Critical roles filled internally"] },
 ];
 
@@ -68,7 +68,6 @@ export default function TalentReadinessAssessment() {
   const annualAssessmentPath = `/executive-intelligence/annual-assessment/2026${versionSuffix}`;
   const [benchStrength, setBenchStrength] = useState<BenchStrength | null>(null);
   const [benchError, setBenchError] = useState("");
-  const [technicianDetail, setTechnicianDetail] = useState<{ title:string; members:TechnicianMember[] } | null>(null);
   const [mobilityDetail, setMobilityDetail] = useState<BenchStrength["internalMobility"]["categories"][number] | null>(null);
   useEffect(() => {
     api.get<BenchStrength>(`/executive/annual-assessment/2026/talent-readiness/bench-strength${versionSuffix}`)
@@ -76,11 +75,11 @@ export default function TalentReadinessAssessment() {
       .catch((error) => setBenchError(error instanceof Error ? error.message : "Unable to load the analysis."));
   }, [versionSuffix]);
   const components = baseComponents.map(component => {
-    if (component.number === "3" && benchStrength) return { ...component, score: benchStrength.benchStrengthScore ?? benchStrength.overallScore, result: `${benchStrength.technicianCapacity.technicians} technicians · ${benchStrength.apprenticePipeline.conversions} documented conversions` };
+    if (component.number === "3" && benchStrength) return { ...component, score: benchStrength.organization.score, result: `${benchStrength.organization.managementShare.toFixed(1)}% management · ${benchStrength.organization.averageDirectReports.toFixed(1)} average direct reports` };
     if (component.number === "4" && benchStrength) return { ...component, score: benchStrength.internalMobility.score ?? 75, result: `${benchStrength.internalMobility.categories.find(category => category.id === "promotion")?.records.length || 0} promotions · ${benchStrength.internalMobility.categories.find(category => category.id === "lateral_movement")?.records.length || 0} lateral moves` };
     return component;
   });
-  const talentReadinessScore = benchStrength?.talentReadinessScore ?? 85;
+  const talentReadinessScore = benchStrength?.talentReadinessScore ?? 84;
   return (
     <div className="flex flex-col gap-7">
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-cyan-950 to-blue-950 px-7 py-9 text-white shadow-xl">
@@ -92,7 +91,7 @@ export default function TalentReadinessAssessment() {
           <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-200">Does Royal have enough qualified, prepared, and developing talent to support today’s operation and tomorrow’s growth?</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <span className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-wide">2026 Final Analysis</span>
-            <span className="rounded-full border border-emerald-300/40 bg-emerald-300/15 px-4 py-2 text-xs font-black uppercase tracking-wide">{talentReadinessScore} / 100 · Strong</span>
+            <span className="rounded-full border border-blue-300/40 bg-blue-300/15 px-4 py-2 text-xs font-black uppercase tracking-wide">{talentReadinessScore} / 100 · Meets Royal Standard</span>
           </div>
         </div>
       </section>
@@ -129,9 +128,9 @@ export default function TalentReadinessAssessment() {
           })}
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-cyan-200 bg-cyan-50 px-5 py-4">
-          <div className="flex items-baseline gap-2"><span className="text-xs font-black uppercase tracking-[0.14em] text-cyan-800">Final Talent Readiness Score</span><span className="text-3xl font-black text-cyan-950">{talentReadinessScore}</span><span className="text-sm font-black text-cyan-700">/ 100 · Strong</span></div>
+          <div className="flex items-baseline gap-2"><span className="text-xs font-black uppercase tracking-[0.14em] text-cyan-800">Final Talent Readiness Score</span><span className="text-3xl font-black text-cyan-950">{talentReadinessScore}</span><span className="text-sm font-black text-cyan-700">/ 100 · Meets Royal Standard</span></div>
           <div className="hidden h-7 w-px bg-cyan-200 sm:block" />
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-slate-600"><span>Training 22.5</span><span>Age 24.0</span><span>Bench Strength 23.3</span><span>Internal Mobility 15.0</span></div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold text-slate-600"><span>Training 22.5</span><span>Age 24.0</span><span>Management Structure 22.5</span><span>Internal Mobility 15.0</span></div>
         </div>
       </section>
 
@@ -251,22 +250,14 @@ export default function TalentReadinessAssessment() {
       <section className="scroll-mt-6 overflow-hidden rounded-3xl border border-emerald-200 bg-white shadow-sm" id="bench-strength-detail">
         <div className="bg-gradient-to-r from-emerald-950 via-emerald-900 to-teal-800 px-7 py-6 text-white">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div><p className="text-xs font-black uppercase tracking-[0.15em] text-emerald-200">Component 3 detail</p><h2 className="mt-1 text-2xl font-black">Management &amp; Technical Bench Strength</h2><p className="mt-2 max-w-4xl text-sm leading-6 text-emerald-100">Three measures review organizational structure, technician capacity and age mix, and the documented Apprentice-to-Technician pipeline.</p></div>
-            {benchStrength && <div className="rounded-2xl border border-white/20 bg-white/10 px-6 py-4 text-right"><p className="text-[10px] font-black uppercase tracking-wide text-emerald-200">Component score</p><p className="mt-1 text-4xl font-black">{benchStrength.overallScore} / 100</p></div>}
+            <div><p className="text-xs font-black uppercase tracking-[0.15em] text-emerald-200">Component 3 detail</p><h2 className="mt-1 text-2xl font-black">Management Structure Balance</h2><p className="mt-2 max-w-4xl text-sm leading-6 text-emerald-100">This component evaluates management representation, administrative support, and average span of control.</p></div>
+            {benchStrength && <div className="rounded-2xl border border-white/20 bg-white/10 px-6 py-4 text-right"><p className="text-[10px] font-black uppercase tracking-wide text-emerald-200">Component score</p><p className="mt-1 text-4xl font-black">{benchStrength.organization.score} / 100</p></div>}
           </div>
         </div>
         <div className="p-7">
           {benchError && <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800">{benchError}</div>}
-          {!benchStrength && !benchError && <div className="rounded-2xl bg-slate-50 p-6 text-sm font-bold text-slate-500">Loading the 2026 organization and technician analysis…</div>}
+          {!benchStrength && !benchError && <div className="rounded-2xl bg-slate-50 p-6 text-sm font-bold text-slate-500">Loading the 2026 management structure analysis…</div>}
           {benchStrength && <div className="space-y-7">
-            <div className="grid gap-4 lg:grid-cols-3">
-              {[
-                ["1 · Organization Structure Balance", "35% weight", benchStrength.organization.score, `${benchStrength.organization.managementShare.toFixed(1)}% management · ${benchStrength.organization.administrativeShare.toFixed(1)}% administrative support`],
-                ["2 · Technician Capacity & Age Mix", "40% weight", benchStrength.technicianCapacity.score, `${benchStrength.technicianCapacity.technicians} experienced technicians · median age ${benchStrength.technicianCapacity.medianAge ?? "—"}`],
-                ["3 · Apprentice-to-Technician Development", "25% weight", benchStrength.apprenticePipeline.score, `${benchStrength.apprenticePipeline.conversions} documented conversions · ${benchStrength.apprenticePipeline.currentApprentices} current apprentices`],
-              ].map(([title, weight, score, result]) => <article className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5" key={String(title)}><p className="text-xs font-black uppercase tracking-wide text-emerald-700">{title}</p><p className="mt-3 text-3xl font-black text-emerald-950">{score} / 100</p><p className="mt-1 text-xs font-black text-emerald-700">{weight}</p><p className="mt-4 text-sm font-bold leading-6 text-slate-700">{result}</p></article>)}
-            </div>
-
             <div className="rounded-2xl border border-slate-200 p-5">
               <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-wide text-emerald-700">Organization structure</p><h3 className="mt-1 text-xl font-black text-slate-950">Management and Administrative Support Mix</h3></div><p className="text-sm font-black text-emerald-800">{benchStrength.organization.activeEmployees} active / leave employees reviewed</p></div>
               <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -280,26 +271,6 @@ export default function TalentReadinessAssessment() {
                 <p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-800">Royal Management Structure Scoring Standard</p>
                 <p className="mt-2 text-sm font-bold leading-6 text-emerald-950">A balanced structure scores <span className="font-black">90 / 100</span> when management is <span className="rounded bg-white px-1.5 py-0.5 font-black">10%–17%</span> of the workforce, administrative support is <span className="rounded bg-white px-1.5 py-0.5 font-black">no more than 10%</span>, and the average span is <span className="rounded bg-white px-1.5 py-0.5 font-black">5–10 direct reports</span>.</p>
               </div>
-            </div>
-
-            <div className="overflow-hidden rounded-2xl border border-slate-200">
-              <div className="bg-slate-100 px-5 py-4"><h3 className="text-xl font-black text-slate-950">Technician Capacity and Age Mix by Location</h3><p className="mt-1 text-xs leading-5 text-slate-600">Age bands apply to experienced technicians. Apprentices are shown separately.</p></div>
-              <div className="overflow-x-auto"><table className="min-w-[980px] w-full border-collapse text-left text-sm"><thead className="bg-white text-[10px] font-black uppercase tracking-wide text-slate-500"><tr>{["Location","Experienced Techs","Apprentices","Under 35","35–49","50–59","60+","Median Age","60+ Share"].map(header=><th className="px-4 py-3" key={header}>{header}</th>)}</tr></thead><tbody className="divide-y divide-slate-200">{benchStrength.technicianCapacity.locations.map(row=>{
-                const countButton = (label:string, members:TechnicianMember[], colorClass:string) => <button className={`font-black underline decoration-2 underline-offset-4 disabled:no-underline ${members.length ? colorClass : "cursor-default text-slate-400"}`} disabled={!members.length} onClick={() => setTechnicianDetail({ title: `${row.location} · ${label}`, members })} type="button">{members.length}</button>;
-                const under35 = row.members.filter(member => member.age != null && member.age < 35);
-                const age35to49 = row.members.filter(member => member.age != null && member.age >= 35 && member.age <= 49);
-                const age50to59 = row.members.filter(member => member.age != null && member.age >= 50 && member.age <= 59);
-                const age60plus = row.members.filter(member => member.age != null && member.age >= 60);
-                return <tr className="bg-white" key={row.location}><td className="px-4 py-3 font-black text-slate-950">{row.location}</td><td className="px-4 py-3">{countButton("Experienced Technicians", row.members, "text-emerald-800 hover:text-emerald-950")}</td><td className="px-4 py-3">{countButton("Apprentices", row.apprenticeMembers, "text-blue-700 hover:text-blue-950")}</td><td className="px-4 py-3">{countButton("Experienced Technicians Under 35", under35, "text-indigo-700 hover:text-indigo-950")}</td><td className="px-4 py-3">{countButton("Experienced Technicians Age 35–49", age35to49, "text-indigo-700 hover:text-indigo-950")}</td><td className="px-4 py-3">{countButton("Experienced Technicians Age 50–59", age50to59, "text-indigo-700 hover:text-indigo-950")}</td><td className="px-4 py-3">{countButton("Experienced Technicians Age 60+", age60plus, "text-indigo-700 hover:text-indigo-950")}</td><td className="px-4 py-3 font-bold">{row.medianAge ?? "—"}</td><td className="px-4 py-3 font-bold">{row.age60plusShare.toFixed(1)}%</td></tr>;
-              })}</tbody></table></div>
-              <div className="border-t border-slate-200 bg-slate-50 px-5 py-4 text-xs leading-5 text-slate-600">{benchStrength.technicianCapacity.definition} {benchStrength.technicianCapacity.locationsWithFewerThanThree} location(s) currently have fewer than three experienced technicians.</div>
-            </div>
-
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-              <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-wide text-amber-700">2026 development pipeline</p><h3 className="mt-1 text-xl font-black text-amber-950">Apprentice-to-Technician Conversion</h3></div><div className="text-right"><p className="text-3xl font-black text-amber-950">{benchStrength.apprenticePipeline.resolvedConversionRate.toFixed(1)}%</p><p className="text-xs font-bold text-amber-700">resolved-outcome conversion rate</p></div></div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><div className="rounded-xl bg-white p-4"><p className="text-xs font-bold text-slate-500">Converted in 2026</p><p className="mt-2 text-2xl font-black">{benchStrength.apprenticePipeline.conversions}</p></div><div className="rounded-xl bg-white p-4"><p className="text-xs font-bold text-slate-500">Still in development</p><p className="mt-2 text-2xl font-black">{benchStrength.apprenticePipeline.currentApprentices}</p></div><div className="rounded-xl bg-white p-4"><p className="text-xs font-bold text-slate-500">Departed before conversion</p><p className="mt-2 text-2xl font-black">{benchStrength.apprenticePipeline.terminatedApprentices}</p></div><div className="rounded-xl bg-white p-4"><p className="text-xs font-bold text-slate-500">Overall pipeline progress</p><p className="mt-2 text-2xl font-black">{benchStrength.apprenticePipeline.overallPipelineProgressRate.toFixed(1)}%</p><p className="text-xs font-bold text-slate-500">2 converted ÷ 7 total pipeline</p></div></div>
-              {benchStrength.apprenticePipeline.conversionRecords.length > 0 ? <div className="mt-5 overflow-x-auto"><table className="min-w-[720px] w-full text-left text-sm"><thead className="text-[10px] font-black uppercase tracking-wide text-amber-800"><tr><th className="px-3 py-2">Employee</th><th className="px-3 py-2">Effective Date</th><th className="px-3 py-2">From</th><th className="px-3 py-2">To</th></tr></thead><tbody>{benchStrength.apprenticePipeline.conversionRecords.map((row,index)=><tr className="border-t border-amber-200" key={`${row.employeeName}-${index}`}><td className="px-3 py-3 font-black">{row.employeeName}</td><td className="px-3 py-3">{row.effectiveDate}</td><td className="px-3 py-3">{row.from}</td><td className="px-3 py-3">{row.to}</td></tr>)}</tbody></table></div> : <p className="mt-5 rounded-xl border border-amber-200 bg-white p-4 text-sm font-bold leading-6 text-amber-950">No 2026 employment-change record currently documents an Apprentice or Intern Technician moving to an experienced Technician / Upfitter title.</p>}
-              <p className="mt-4 text-xs leading-5 text-amber-900">{benchStrength.apprenticePipeline.definition}</p>
             </div>
           </div>}
         </div>
@@ -322,13 +293,6 @@ export default function TalentReadinessAssessment() {
           </div>
         </>}
       </section>
-
-      {technicianDetail && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setTechnicianDetail(null)} role="presentation">
-        <section aria-modal="true" className="max-h-[85vh] w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">
-          <div className="flex items-start justify-between gap-4 bg-gradient-to-r from-emerald-950 to-cyan-900 px-6 py-5 text-white"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-200">Technician detail</p><h3 className="mt-1 text-xl font-black">{technicianDetail.title}</h3><p className="mt-1 text-sm text-emerald-100">{technicianDetail.members.length} employee{technicianDetail.members.length === 1 ? "" : "s"}</p></div><button aria-label="Close employee list" className="rounded-full bg-white/10 p-2 hover:bg-white/20" onClick={() => setTechnicianDetail(null)} type="button"><X className="h-5 w-5" /></button></div>
-          <div className="max-h-[65vh] overflow-auto"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-slate-100 text-[10px] font-black uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Employee</th><th className="px-5 py-3">Job Title</th><th className="px-5 py-3">Location</th><th className="px-5 py-3">Age</th></tr></thead><tbody className="divide-y divide-slate-200">{technicianDetail.members.map((member,index)=><tr key={`${member.name}-${index}`}><td className="px-5 py-3 font-black text-slate-950">{member.name}</td><td className="px-5 py-3 text-slate-700">{member.jobTitle}</td><td className="px-5 py-3 text-slate-700">{member.location}</td><td className="px-5 py-3 font-bold text-slate-900">{member.age ?? "Not available"}</td></tr>)}</tbody></table></div>
-        </section>
-      </div>}
 
       {mobilityDetail && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setMobilityDetail(null)} role="presentation">
         <section aria-modal="true" className="max-h-[88vh] w-full max-w-6xl overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">

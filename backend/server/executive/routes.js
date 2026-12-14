@@ -463,7 +463,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       ],
       sections: [
         { id: 'workforce-stability', title: 'Workforce Stability', weight: 25, status: 'Preliminary Score', dataConfidence: 'Validated System Data & Management Review', criteria: ['Company turnover versus target', 'Voluntary turnover', 'Early turnover', 'Location concentration', 'Technician retention', 'Critical-position stability'] },
-        { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Final Score', score: 85, scoreLabel: 'Strong', dataConfidence: 'Validated System Data & Management Review', criteria: ['Training completion rate', 'Workforce age distribution', 'Management and technical pipeline', 'Internal development and movement'] },
+        { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Final Score', score: 84, scoreLabel: 'Meets Royal Standard', dataConfidence: 'Validated System Data & Management Review', criteria: ['Training completion rate', 'Workforce age distribution', 'Management structure balance', 'Internal development and movement'] },
         { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['External market alignment', 'Internal base-pay consistency', 'Job-title and job-family structure', 'FLSA and pay-type consistency', 'Compensation governance'] },
         { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Score Pending', dataConfidence: 'Readiness Assessment', criteria: ['Injury workflow readiness', 'Investigation and corrective-action design', 'OSHA tracking readiness', 'Cost and WC tracking readiness', 'Accident, Near Miss, and Unsafe Act readiness'] },
         { id: 'operational-recruitment-efficiency', title: 'Operational Efficiency', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Recruitment efficiency', 'Candidate conversion and no-starts', 'New-hire retention', 'Workflow completion time', 'Integration and administrative efficiency'] },
@@ -977,7 +977,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const resolvedConversionRate = percent(conversions.length, resolvedOutcomes);
       const overallPipelineProgressRate = percent(conversions.length, pipelinePopulation);
       const apprenticeScore = conversions.length === 0 ? 60 : resolvedConversionRate >= 75 ? 100 : resolvedConversionRate >= 60 ? 95 : resolvedConversionRate >= 40 ? 85 : resolvedConversionRate >= 25 ? 75 : 65;
-      const overallScore = Math.round(organizationScore * 0.35 + technicianScore * 0.40 + apprenticeScore * 0.25);
+      const overallScore = organizationScore;
       const trainingCompletionScore = 90;
       const workforceAgeScore = 80;
       const internalMobilityScore = 75;
@@ -1050,9 +1050,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           scoringStandard: '75 reflects a documented foundation of promotions, lateral movement, and Apprentice-to-Technician conversions, while recognizing that the formal multi-level technician career path and repeatable internal advancement process are not yet fully implemented.',
         },
         scoring: [
-          { label: 'Organization Structure Balance', weight: 35, score: organizationScore },
-          { label: 'Technician Capacity & Age Mix', weight: 40, score: technicianScore },
-          { label: 'Apprentice-to-Technician Development', weight: 25, score: apprenticeScore },
+          { label: 'Management Structure Balance', weight: 100, score: organizationScore },
         ],
       });
     } catch (error) {

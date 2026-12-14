@@ -62,7 +62,7 @@ export default function AnnualAssessment() {
     ])
       .then(([assessmentResult, workforceResult, talentResult, snapshotResult]) => {
         const nextAssessment = assessmentResult.data;
-        nextAssessment.sections = nextAssessment.sections.map((section) => section.id === "workforce-stability" ? { ...section, score: workforceResult.data.preliminaryScore, scoreLabel: workforceResult.data.scoreLabel } : section.id === "talent-readiness" ? { ...section, score: talentResult.data.talentReadinessScore ?? section.score ?? 85, scoreLabel: "Strong" } : section);
+        nextAssessment.sections = nextAssessment.sections.map((section) => section.id === "workforce-stability" ? { ...section, score: workforceResult.data.preliminaryScore, scoreLabel: workforceResult.data.scoreLabel } : section.id === "talent-readiness" ? { ...section, score: talentResult.data.talentReadinessScore ?? section.score ?? 84, scoreLabel: "Meets Royal Standard" } : section);
         setAssessment(nextAssessment);
         setSnapshotStatus(snapshotResult.data);
         setState("ready");
