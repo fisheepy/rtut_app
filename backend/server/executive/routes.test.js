@@ -1,7 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { compensationRecord, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap } = require('./routes');
+const { compensationRecord, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, turnover2026AsOf } = require('./routes');
 const { EXECUTIVE_TOOLS, createToolResolver, extractOutputText } = require('./smartAi');
+
+test('uses one effective-date cutoff for every 2026 YTD turnover view', () => {
+  assert.equal(turnover2026AsOf('2026-12-14'), '2026-12-14');
+  assert.equal(turnover2026AsOf('2026-12-31'), '2026-12-31');
+  assert.equal(turnover2026AsOf('2027-01-01'), '2026-12-31');
+});
 
 test('matches an employee full name without partial last-name collisions', () => {
   const employees = [

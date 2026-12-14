@@ -40,6 +40,11 @@ const easternDateKey = () => {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
   return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
 };
+
+// Keep every 2026 YTD turnover view on the same effective-date cutoff.
+// Before year-end this is today's Eastern date; after year-end it remains
+// frozen at December 31, 2026.
+const turnover2026AsOf = (dateKey = easternDateKey()) => dateKey > '2026-12-31' ? '2026-12-31' : dateKey;
 const TURNOVER_Q3_2026 = [
   { location: 'Corporate', denominator: 23, voluntary: 1, involuntary: 0 },
   { location: 'Dearborn', denominator: 66, voluntary: 5, involuntary: 4 },
@@ -439,7 +444,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       ]);
       const terminationByEmployeeId = new Map(terminationRecords.map(record => [clean(record.employeeId), record]));
       const employeeByName = new Map(employees.map(employee => [normalize(employeeName(employee)), employee]));
-      const analysisAsOf = '2026-12-31';
+      const analysisAsOf = turnover2026AsOf();
       const locationMap = new Map(TURNOVER_Q3_2026.map(row => [row.location, { ...row, denominator: row.voluntary + row.involuntary }]));
       const activeAndLeave = employees.filter(employee => {
         const status = normalize(employee['Position Status']);
@@ -1151,7 +1156,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       // result after year-end. A future reporting year can be introduced as a
       // separate selectable dataset without changing the archived 2026 result.
       const turnoverYear = 2026;
-      const turnoverAsOf = easternDateKey() > '2026-12-31' ? '2026-12-31' : easternDateKey();
+      const turnoverAsOf = turnover2026AsOf();
       const excludedTurnoverEmployees = {
         deceased: new Set(turnoverYear === 2026 ? TURNOVER_Q3_2026_EXCLUDED_EMPLOYEES.deceased : []),
         retired: new Set(turnoverYear === 2026 ? TURNOVER_Q3_2026_EXCLUDED_EMPLOYEES.retired : []),
@@ -1592,4 +1597,4 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
   return router;
 }
 
-module.exports = { compensationRecord, createExecutiveRouter, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap };
+module.exports = { compensationRecord, createExecutiveRouter, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, turnover2026AsOf };
