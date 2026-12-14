@@ -20,7 +20,6 @@ export function employmentSnapshot(employee = {}) {
     payCategory: clean(employee['Pay Category']),
   };
 }
-
 export function buildEmploymentCycle({ employeeId, cycleNumber, employee, hireDate, status = 'Active', endDate = '', endType = '', reason = '', now = new Date() }) {
   return {
     _id: randomUUID(),
