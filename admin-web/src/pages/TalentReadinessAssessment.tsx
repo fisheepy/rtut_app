@@ -10,6 +10,7 @@ type BenchStrength = {
   organization: { score: number; activeEmployees: number; managers: number; managementShare: number; administrativeSupport: number; administrativeShare: number; averageDirectReports: number; definition: string; scoringStandard: string; managerList: Array<{name:string;jobTitle:string;location:string;directReports:number}>; administrativeList: Array<{name:string;jobTitle:string;location:string}> };
   technicianCapacity: { score:number; technicians:number; apprentices:number; medianAge:number|null; ageKnown:number; age60plus:number; age60plusShare:number; locationsWithFewerThanThree:number; definition:string; locations:Array<{location:string;technicians:number;apprentices:number;medianAge:number|null;ageKnown:number;age60plusShare:number;ageBands:{under35:number;age35to49:number;age50to59:number;age60plus:number};members:TechnicianMember[];apprenticeMembers:TechnicianMember[]}> };
   apprenticePipeline: { score:number; conversions:number; currentApprentices:number; terminatedApprentices:number; pipelinePopulation:number; resolvedOutcomes:number; conversionRate:number; resolvedConversionRate:number; overallPipelineProgressRate:number; definition:string; conversionRecords:Array<{employeeName:string;effectiveDate:string;from:string;to:string}> };
+  internalMobility: { totalRecords:number; classificationNote:string; categories:Array<{id:string;label:string;description:string;records:Array<{category:string;employeeName:string;effectiveDate:string;reason:string;details:string}>}>; technicianCareerFramework:Array<{level:string;purpose:string;technicalScope:string;developmentResponsibility:string;advancementEvidence:string}> };
 };
 
 const baseComponents = [
@@ -65,16 +66,17 @@ export default function TalentReadinessAssessment() {
   const [benchStrength, setBenchStrength] = useState<BenchStrength | null>(null);
   const [benchError, setBenchError] = useState("");
   const [technicianDetail, setTechnicianDetail] = useState<{ title:string; members:TechnicianMember[] } | null>(null);
+  const [mobilityDetail, setMobilityDetail] = useState<BenchStrength["internalMobility"]["categories"][number] | null>(null);
   useEffect(() => {
     api.get<BenchStrength>(`/executive/annual-assessment/2026/talent-readiness/bench-strength${versionSuffix}`)
       .then((response) => setBenchStrength(response.data))
       .catch((error) => setBenchError(error instanceof Error ? error.message : "Unable to load the analysis."));
   }, [versionSuffix]);
-  const components = baseComponents.map(component => component.number === "3" && benchStrength ? {
-    ...component,
-    score: benchStrength.overallScore,
-    result: `${benchStrength.technicianCapacity.technicians} technicians · ${benchStrength.apprenticePipeline.conversions} documented conversions`,
-  } : component);
+  const components = baseComponents.map(component => {
+    if (component.number === "3" && benchStrength) return { ...component, score: benchStrength.overallScore, result: `${benchStrength.technicianCapacity.technicians} technicians · ${benchStrength.apprenticePipeline.conversions} documented conversions` };
+    if (component.number === "4" && benchStrength) return { ...component, result: `${benchStrength.internalMobility.totalRecords} employment changes · ${benchStrength.internalMobility.categories.find(category => category.id === "promotion")?.records.length || 0} documented promotions` };
+    return component;
+  });
   return (
     <div className="flex flex-col gap-7">
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-cyan-950 to-blue-950 px-7 py-9 text-white shadow-xl">
@@ -297,16 +299,32 @@ export default function TalentReadinessAssessment() {
       <section className="scroll-mt-6 rounded-3xl border border-amber-200 bg-white p-7 shadow-sm" id="internal-development-detail">
         <p className="text-xs font-black uppercase tracking-[0.15em] text-amber-700">Component 4 detail</p>
         <h2 className="mt-1 text-2xl font-black text-slate-950">Internal Development &amp; Mobility</h2>
-        <p className="mt-3 max-w-4xl text-sm leading-6 text-slate-600">The 2026 employment-change records will be classified into promotions, expanded responsibility, internal transfers, and other changes. The detailed employee list and scoring result will appear here after the promotion classification is confirmed.</p>
-        <div className="mt-5 grid gap-3 md:grid-cols-4">
-          {["Internal promotions", "Expanded responsibility", "Internal transfers", "Critical roles filled internally"].map((label) => <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4" key={label}><p className="text-xs font-black uppercase tracking-wide text-slate-500">{label}</p><p className="mt-3 text-xl font-black text-slate-400">Pending review</p></div>)}
-        </div>
+        <p className="mt-3 max-w-5xl text-sm leading-6 text-slate-600">This section separates routine compensation and benefit activity from lateral organizational movement and documented promotion. It also identifies a structural mobility opportunity in Royal’s technician career path.</p>
+        {benchStrength && <>
+          <div className="mt-6 overflow-hidden rounded-2xl border border-amber-200">
+            <div className="flex flex-wrap items-end justify-between gap-3 bg-amber-50 px-5 py-4"><div><p className="text-xs font-black uppercase tracking-wide text-amber-700">2026 Employment Change Summary</p><h3 className="mt-1 text-xl font-black text-amber-950">{benchStrength.internalMobility.totalRecords} records classified</h3></div><p className="max-w-2xl text-xs font-bold leading-5 text-amber-900">Click a count to review the underlying employees and recorded changes.</p></div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="bg-white text-[10px] font-black uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Category</th><th className="px-5 py-3">Records</th><th className="px-5 py-3">Share</th><th className="px-5 py-3">Classification</th></tr></thead><tbody className="divide-y divide-slate-200">{benchStrength.internalMobility.categories.map(category => <tr key={category.id}><td className="px-5 py-4 font-black text-slate-950">{category.label}</td><td className="px-5 py-4"><button className="font-black text-amber-700 underline decoration-amber-300 decoration-2 underline-offset-4 hover:text-amber-950" onClick={() => setMobilityDetail(category)} type="button">{category.records.length}</button></td><td className="px-5 py-4 font-bold">{benchStrength.internalMobility.totalRecords ? (category.records.length / benchStrength.internalMobility.totalRecords * 100).toFixed(1) : "0.0"}%</td><td className="px-5 py-4 text-slate-600">{category.description}</td></tr>)}</tbody></table></div>
+            <p className="border-t border-amber-200 bg-amber-50 px-5 py-4 text-xs leading-5 text-amber-950">{benchStrength.internalMobility.classificationNote}</p>
+          </div>
+
+          <div className="mt-7 overflow-hidden rounded-2xl border border-cyan-200">
+            <div className="bg-gradient-to-r from-cyan-950 to-blue-950 px-6 py-5 text-white"><p className="text-xs font-black uppercase tracking-[0.14em] text-cyan-200">Recommended career architecture</p><h3 className="mt-1 text-2xl font-black">Royal Technician Career Path</h3><p className="mt-2 max-w-4xl text-sm leading-6 text-cyan-100">Recommended English titles are Technician, Senior Technician, and Master Technician. “Master Technician” is more natural and recognizable than “Technician Master.” The central distinction is not only technical skill: Senior Technicians coach day-to-day work, while Master Technicians formally build, assess, and certify capability across Apprentices and Technicians.</p></div>
+            <div className="overflow-x-auto"><table className="min-w-[1180px] w-full text-left text-sm"><thead className="bg-cyan-50 text-[10px] font-black uppercase tracking-wide text-cyan-900"><tr><th className="px-5 py-3">Level</th><th className="px-5 py-3">Role Purpose</th><th className="px-5 py-3">Technical Scope</th><th className="px-5 py-3">Development Responsibility</th><th className="px-5 py-3">Evidence for Advancement</th></tr></thead><tbody className="divide-y divide-cyan-100">{benchStrength.internalMobility.technicianCareerFramework.map((row,index) => <tr className={index === 3 ? "bg-amber-50" : "bg-white"} key={row.level}><td className="px-5 py-4 font-black text-slate-950">Level {index}<br/><span className="text-cyan-800">{row.level}</span></td><td className="px-5 py-4 leading-6 text-slate-700">{row.purpose}</td><td className="px-5 py-4 leading-6 text-slate-700">{row.technicalScope}</td><td className="px-5 py-4 font-semibold leading-6 text-slate-800">{row.developmentResponsibility}</td><td className="px-5 py-4 leading-6 text-slate-700">{row.advancementEvidence}</td></tr>)}</tbody></table></div>
+          </div>
+        </>}
       </section>
 
       {technicianDetail && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setTechnicianDetail(null)} role="presentation">
         <section aria-modal="true" className="max-h-[85vh] w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">
           <div className="flex items-start justify-between gap-4 bg-gradient-to-r from-emerald-950 to-cyan-900 px-6 py-5 text-white"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-emerald-200">Technician detail</p><h3 className="mt-1 text-xl font-black">{technicianDetail.title}</h3><p className="mt-1 text-sm text-emerald-100">{technicianDetail.members.length} employee{technicianDetail.members.length === 1 ? "" : "s"}</p></div><button aria-label="Close employee list" className="rounded-full bg-white/10 p-2 hover:bg-white/20" onClick={() => setTechnicianDetail(null)} type="button"><X className="h-5 w-5" /></button></div>
           <div className="max-h-[65vh] overflow-auto"><table className="w-full text-left text-sm"><thead className="sticky top-0 bg-slate-100 text-[10px] font-black uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Employee</th><th className="px-5 py-3">Job Title</th><th className="px-5 py-3">Location</th><th className="px-5 py-3">Age</th></tr></thead><tbody className="divide-y divide-slate-200">{technicianDetail.members.map((member,index)=><tr key={`${member.name}-${index}`}><td className="px-5 py-3 font-black text-slate-950">{member.name}</td><td className="px-5 py-3 text-slate-700">{member.jobTitle}</td><td className="px-5 py-3 text-slate-700">{member.location}</td><td className="px-5 py-3 font-bold text-slate-900">{member.age ?? "Not available"}</td></tr>)}</tbody></table></div>
+        </section>
+      </div>}
+
+      {mobilityDetail && <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4 backdrop-blur-sm" onClick={() => setMobilityDetail(null)} role="presentation">
+        <section aria-modal="true" className="max-h-[88vh] w-full max-w-6xl overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()} role="dialog">
+          <div className="flex items-start justify-between gap-4 bg-gradient-to-r from-amber-900 to-orange-800 px-6 py-5 text-white"><div><p className="text-xs font-black uppercase tracking-[0.14em] text-amber-200">2026 Employment Changes</p><h3 className="mt-1 text-xl font-black">{mobilityDetail.label}</h3><p className="mt-1 text-sm text-amber-100">{mobilityDetail.records.length} record{mobilityDetail.records.length === 1 ? "" : "s"}</p></div><button aria-label="Close employment change details" className="rounded-full bg-white/10 p-2 hover:bg-white/20" onClick={() => setMobilityDetail(null)} type="button"><X className="h-5 w-5" /></button></div>
+          <div className="max-h-[68vh] overflow-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead className="sticky top-0 bg-slate-100 text-[10px] font-black uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">Employee</th><th className="px-5 py-3">Effective Date</th><th className="px-5 py-3">Recorded Changes</th><th className="px-5 py-3">Reason</th></tr></thead><tbody className="divide-y divide-slate-200">{mobilityDetail.records.map((record,index)=><tr key={`${record.employeeName}-${record.effectiveDate}-${index}`}><td className="px-5 py-3 font-black text-slate-950">{record.employeeName}</td><td className="px-5 py-3 whitespace-nowrap text-slate-700">{record.effectiveDate || "Not recorded"}</td><td className="px-5 py-3 leading-6 text-slate-700">{record.details}</td><td className="px-5 py-3 leading-6 text-slate-700">{record.reason || "Not recorded"}</td></tr>)}</tbody></table></div>
         </section>
       </div>}
 

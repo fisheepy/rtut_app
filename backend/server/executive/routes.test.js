@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { compensationRecord, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf } = require('./routes');
+const { classifyEmploymentChange, compensationRecord, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf } = require('./routes');
 const { EXECUTIVE_TOOLS, createToolResolver, extractOutputText } = require('./smartAi');
 
 test('uses one effective-date cutoff for every 2026 YTD turnover view', () => {
@@ -13,6 +13,13 @@ test('keeps the in-progress annual assessment live until the reporting year clos
   assert.equal(shouldLoadAnnualSnapshot(2026, undefined, '2026-12-14'), false);
   assert.equal(shouldLoadAnnualSnapshot(2026, '1', '2026-12-14'), true);
   assert.equal(shouldLoadAnnualSnapshot(2026, undefined, '2027-01-01'), true);
+});
+
+test('classifies each employment change once using promotion-first priority', () => {
+  assert.equal(classifyEmploymentChange({ reason: 'Promotion', requestedTracking: { payroll: true }, changes: [{ field: 'Job Title', from: 'Technician', to: 'Senior Technician' }] }).category, 'promotion');
+  assert.equal(classifyEmploymentChange({ changes: [{ field: 'Location', from: 'Dearborn', to: 'Warren' }], requestedTracking: { payroll: true } }).category, 'lateral_movement');
+  assert.equal(classifyEmploymentChange({ requestedTracking: { insurance: true }, changes: [] }).category, 'compensation_benefits');
+  assert.equal(classifyEmploymentChange({ reason: 'Administrative note', changes: [] }).category, 'other');
 });
 
 test('matches an employee full name without partial last-name collisions', () => {

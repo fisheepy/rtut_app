@@ -276,6 +276,47 @@ function employmentChangeDetails(record = {}) {
   return [...new Set(details)].join(' | ') || 'Change details not recorded';
 }
 
+const employmentChangeTitleLevel = (value) => {
+  const title = normalize(value);
+  if (/(chief|president|ceo|cfo|coo|clo)/.test(title)) return 8;
+  if (/\b(vp|vice president)\b/.test(title)) return 7;
+  if (/director/.test(title)) return 6;
+  if (/general manager/.test(title)) return 5;
+  if (/manager/.test(title)) return 4;
+  if (/(master|senior|\bsr\b|supervisor|\blead\b)/.test(title)) return 3;
+  if (/(apprentice|intern|trainee)/.test(title)) return 0;
+  return title ? 1 : 0;
+};
+
+function classifyEmploymentChange(record = {}) {
+  const changes = Array.isArray(record.changes) ? record.changes : [];
+  const reason = normalize(`${record.reason || ''} ${record.notes || ''}`);
+  const titleChanges = changes.filter(change => normalize(change?.field) === 'job title');
+  const explicitPromotion = /\b(promote|promoted|promotion|advanced|advancement)\b/.test(reason);
+  const upwardTitleChange = titleChanges.some(change => employmentChangeTitleLevel(change?.to) > employmentChangeTitleLevel(change?.from));
+  const organizationalFields = new Set(['job title', 'home department', 'department', 'location', 'supervisor', 'reports to']);
+  const compensationFields = /pay|rate|salary|wage|insurance|401|retirement|benefit/;
+  const hasOrganizationalChange = changes.some(change => organizationalFields.has(normalize(change?.field)));
+  const hasCompensationOrBenefitChange = record.requestedTracking?.payroll === true
+    || record.requestedTracking?.insurance === true
+    || record.requestedTracking?.retirement === true
+    || changes.some(change => compensationFields.test(normalize(change?.field)));
+  const category = explicitPromotion || upwardTitleChange
+    ? 'promotion'
+    : hasOrganizationalChange
+      ? 'lateral_movement'
+      : hasCompensationOrBenefitChange
+        ? 'compensation_benefits'
+        : 'other';
+  return {
+    category,
+    employeeName: clean(record.employeeName) || 'Name Not Recorded',
+    effectiveDate: dateOnly(record.effectiveDate),
+    reason: clean(record.reason),
+    details: employmentChangeDetails(record),
+  };
+}
+
 function compensationRecord(name) {
   const key = normalize(name);
   const salary = SALARY_EMPLOYEES.find(employee => normalize(employee.name) === key);
@@ -868,6 +909,16 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const overallPipelineProgressRate = percent(conversions.length, pipelinePopulation);
       const apprenticeScore = conversions.length === 0 ? 60 : resolvedConversionRate >= 75 ? 100 : resolvedConversionRate >= 60 ? 95 : resolvedConversionRate >= 40 ? 85 : resolvedConversionRate >= 25 ? 75 : 65;
       const overallScore = Math.round(organizationScore * 0.35 + technicianScore * 0.40 + apprenticeScore * 0.25);
+      const classifiedEmploymentChanges = employmentChanges
+        .filter(record => dateOnly(record.effectiveDate).startsWith('2026-'))
+        .map(classifyEmploymentChange)
+        .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || a.employeeName.localeCompare(b.employeeName));
+      const mobilityCategories = [
+        { id: 'compensation_benefits', label: 'Compensation & Benefit Adjustments', description: 'Pay, insurance, or 401(k) changes without a documented organizational move.' },
+        { id: 'lateral_movement', label: 'Lateral Role / Department / Location Changes', description: 'Job-title, department, location, or supervisor changes that do not increase the documented role level.' },
+        { id: 'promotion', label: 'Documented Promotions', description: 'Explicit promotions or title changes that move to a higher documented responsibility level.' },
+        { id: 'other', label: 'Other Employment Changes', description: 'Records that do not contain enough structured information for the three principal categories.' },
+      ].map(category => ({ ...category, records: classifiedEmploymentChanges.filter(record => record.category === category.id) }));
 
       return res.json({
         asOf: '2026-12-31', overallScore,
@@ -891,6 +942,17 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           conversionRate: resolvedConversionRate, resolvedConversionRate, overallPipelineProgressRate,
           conversionRecords: conversions, currentApprenticeMembers: apprenticeRows, terminatedApprenticeMembers: terminatedApprentices,
           definition: 'The primary conversion rate uses resolved outcomes only: converted apprentices divided by converted plus departed apprentices. Current apprentices remain in development and are shown separately. Overall pipeline progress equals converted apprentices divided by the full pipeline population.',
+        },
+        internalMobility: {
+          totalRecords: classifiedEmploymentChanges.length,
+          categories: mobilityCategories,
+          technicianCareerFramework: [
+            { level: 'Apprentice Technician', purpose: 'Build foundational safety, tool, inspection, and repair capability under structured supervision.', technicalScope: 'Performs defined tasks with close review; develops core product and process knowledge.', developmentResponsibility: 'Receives coaching and completes the documented training pathway.', advancementEvidence: 'Training completion, safe work habits, quality, attendance, and demonstrated ability to complete defined work.' },
+            { level: 'Technician', purpose: 'Perform routine diagnostics, maintenance, and repair independently.', technicalScope: 'Owns standard jobs and escalates complex diagnosis or unusual repair conditions.', developmentResponsibility: 'Supports apprentices informally and demonstrates correct work methods.', advancementEvidence: 'Independent productivity, repair quality, certifications, diagnostic growth, and consistent safety performance.' },
+            { level: 'Senior Technician', purpose: 'Handle complex work and provide day-to-day technical leadership within the shop.', technicalScope: 'Leads advanced diagnosis and difficult repairs; serves as a first escalation point.', developmentResponsibility: 'Actively coaches Apprentices and Technicians, reviews work, and helps them build job proficiency.', advancementEvidence: 'Advanced technical results, mentoring effectiveness, quality leadership, and broad system knowledge.' },
+            { level: 'Master Technician', purpose: 'Serve as Royal’s highest technical authority and formal capability builder.', technicalScope: 'Resolves the most complex cross-system issues, develops standards, and supports root-cause and quality improvement.', developmentResponsibility: 'Owns structured development, readiness assessment, and skill sign-off for Apprentices, Technicians, and future Senior Technicians.', advancementEvidence: 'Recognized mastery, trainer capability, certification depth, repeatable knowledge transfer, and enterprise-wide technical impact.' },
+          ],
+          classificationNote: 'Each 2026 Employment Change record is counted once. Classification priority is Promotion, then Lateral Movement, then Compensation & Benefits, then Other, so a promotion with an associated pay change is not double-counted.',
         },
         scoring: [
           { label: 'Organization Structure Balance', weight: 35, score: organizationScore },
@@ -1609,4 +1671,4 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
   return router;
 }
 
-module.exports = { compensationRecord, createExecutiveRouter, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf };
+module.exports = { classifyEmploymentChange, compensationRecord, createExecutiveRouter, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf };
