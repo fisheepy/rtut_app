@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { classifyEmploymentChange, compensationRecord, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf } = require('./routes');
+const { classifyArchivedEmploymentChange, classifyEmploymentChange, compensationRecord, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf } = require('./routes');
 const { EXECUTIVE_TOOLS, createToolResolver, extractOutputText } = require('./smartAi');
+const employmentChangeArchive2026 = require('./employmentChangeArchive2026.json');
 
 test('uses one effective-date cutoff for every 2026 YTD turnover view', () => {
   assert.equal(turnover2026AsOf('2026-12-14'), '2026-12-14');
@@ -20,6 +21,20 @@ test('classifies each employment change once using promotion-first priority', ()
   assert.equal(classifyEmploymentChange({ changes: [{ field: 'Location', from: 'Dearborn', to: 'Warren' }], requestedTracking: { payroll: true } }).category, 'lateral_movement');
   assert.equal(classifyEmploymentChange({ requestedTracking: { insurance: true }, changes: [] }).category, 'compensation_benefits');
   assert.equal(classifyEmploymentChange({ reason: 'Administrative note', changes: [] }).category, 'other');
+});
+
+test('classifies the 2026 form archive without treating every title change as promotion', () => {
+  assert.equal(classifyArchivedEmploymentChange({ employeeName: 'Ted Cooper', jobTitle: 'General Manager', flags: { jobTitle: true, salary: true }, oldInformation: 'Parts Manager', newInformation: 'General Manager', reason: 'Promotion from Parts Manager to General manager' }).category, 'promotion');
+  assert.equal(classifyArchivedEmploymentChange({ employeeName: 'Dennis Whisman', jobTitle: 'Inside Parts Sales', flags: { jobTitle: true, department: true }, oldInformation: 'Inside Parts Sales', newInformation: 'Service Writer', reason: 'Lateral move to fill an open position' }).category, 'lateral_movement');
+  assert.equal(classifyArchivedEmploymentChange({ employeeName: 'Avery Bolling', flags: { salary: true }, oldInformation: '22', newInformation: '23', reason: 'Performance' }).category, 'compensation_benefits');
+});
+
+test('uses the approved 2026 form archive as the internal-mobility baseline', () => {
+  const classified = employmentChangeArchive2026.map(classifyArchivedEmploymentChange);
+  const counts = classified.reduce((result, record) => ({ ...result, [record.category]: (result[record.category] || 0) + 1 }), {});
+  assert.equal(employmentChangeArchive2026.length, 115);
+  assert.deepEqual(counts, { compensation_benefits: 88, promotion: 7, other: 13, lateral_movement: 7 });
+  assert.equal(classified.some(record => /test080502/i.test(record.employeeName)), false);
 });
 
 test('matches an employee full name without partial last-name collisions', () => {

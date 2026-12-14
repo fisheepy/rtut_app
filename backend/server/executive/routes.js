@@ -7,6 +7,7 @@ const TURNOVER_Q3_2026_EMPLOYEE_BASE = require('./turnoverQ3EmployeeBase.json');
 const { findEmployeeMatches } = require('./employeeMatcher');
 const { ensureNovemberSalaryEmploymentChanges } = require('../hrPlatform/novemberSalaryBackfill');
 const AGE_ROSTER_2026 = require('./ageRoster2026.json');
+const EMPLOYMENT_CHANGE_ARCHIVE_2026 = require('./employmentChangeArchive2026.json');
 const { createAnnualSnapshotDocument, loadAnnualSnapshot, snapshotMeta, snapshotSection } = require('./annualSnapshots');
 
 const clean = value => value == null ? '' : String(value).trim();
@@ -14,7 +15,11 @@ const normalize = value => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, ' '
 const employeeName = employee => [clean(employee['First Name']), clean(employee['Last Name'])].filter(Boolean).join(' ');
 const CONFIRMED_PRE_EMPLOYMENT_CANCELLATIONS = new Set(['robert brooks', 'robert brooke']);
 const EXCLUDED_TEST_EMPLOYEES = new Set(['yang yang', 'test1030 test1030']);
-const isExcludedTestEmployee = employee => EXCLUDED_TEST_EMPLOYEES.has(normalize(employeeName(employee)));
+const isExcludedTestName = value => {
+  const name = normalize(value);
+  return EXCLUDED_TEST_EMPLOYEES.has(name) || name.split(' ').some(part => /^test\d*$/.test(part));
+};
+const isExcludedTestEmployee = employee => isExcludedTestName(employeeName(employee));
 const isTerminated = employee => /^(terminated|inactive)$/i.test(clean(employee['Position Status'])) || Boolean(clean(employee['Termination Date']));
 const money = value => Number.isFinite(Number(value)) ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(Number(value)) : '';
 const dateOnly = value => {
@@ -278,7 +283,7 @@ function employmentChangeDetails(record = {}) {
 
 const employmentChangeTitleLevel = (value) => {
   const title = normalize(value);
-  if (/(chief|president|ceo|cfo|coo|clo)/.test(title)) return 8;
+  if (/\b(chief|president|ceo|cfo|coo|clo)\b/.test(title)) return 8;
   if (/\b(vp|vice president)\b/.test(title)) return 7;
   if (/director/.test(title)) return 6;
   if (/general manager/.test(title)) return 5;
@@ -314,6 +319,49 @@ function classifyEmploymentChange(record = {}) {
     effectiveDate: dateOnly(record.effectiveDate),
     reason: clean(record.reason),
     details: employmentChangeDetails(record),
+  };
+}
+
+function classifyArchivedEmploymentChange(record = {}) {
+  const reason = normalize(record.reason);
+  const combined = normalize(`${record.oldInformation || ''} ${record.newInformation || ''} ${record.reason || ''}`);
+  const confirmedTechnicianConversion = record.flags?.jobTitle === true && (
+    (normalize(record.employeeName) === 'reagan riley' && dateOnly(record.effectiveDate) === '2026-10-05')
+    || (normalize(record.employeeName) === 'gavin chapman' && dateOnly(record.effectiveDate) === '2026-07-27')
+  );
+  const explicitPromotion = /\b(promote|promoted|promotion|advanced|advancement)\b/.test(reason)
+    || /apprentice.*(?:to|into).*technician/.test(combined)
+    || confirmedTechnicianConversion;
+  const upwardTitleChange = record.flags?.jobTitle === true
+    && employmentChangeTitleLevel(`${record.newInformation || ''} ${record.reason || ''}`) > employmentChangeTitleLevel(record.jobTitle);
+  const hasOrganizationalChange = record.flags?.jobTitle === true || record.flags?.location === true
+    || record.flags?.department === true || record.flags?.reportingLine === true;
+  const hasCompensationOrBenefitChange = record.flags?.salary === true || record.flags?.timeOff === true
+    || /\b(pay|salary|wage|rate|insurance|401|retirement|benefit|commission|pto)\b/.test(combined);
+  const category = explicitPromotion || upwardTitleChange
+    ? 'promotion'
+    : hasOrganizationalChange
+      ? 'lateral_movement'
+      : hasCompensationOrBenefitChange
+        ? 'compensation_benefits'
+        : 'other';
+  const selectedChanges = [
+    record.flags?.jobTitle && 'Job Title', record.flags?.location && 'Location', record.flags?.department && 'Department',
+    record.flags?.reportingLine && 'Reporting Line', record.flags?.salary && 'Salary', record.flags?.timeOff && 'Time Off Policy',
+    record.flags?.workerCategory && 'Worker Category', record.flags?.schedule && 'Working Schedule', record.flags?.other && 'Other',
+  ].filter(Boolean);
+  const details = [
+    selectedChanges.length ? `Selected changes: ${selectedChanges.join(', ')}` : '',
+    clean(record.oldInformation) ? `Old: ${clean(record.oldInformation)}` : '',
+    clean(record.newInformation) ? `New: ${clean(record.newInformation)}` : '',
+  ].filter(Boolean).join(' | ') || 'Change details not recorded';
+  return {
+    category,
+    employeeName: clean(record.employeeName) || 'Name Not Recorded',
+    effectiveDate: dateOnly(record.effectiveDate),
+    reason: clean(record.reason),
+    details,
+    source: '2026 Employment Status Change form archive',
   };
 }
 
@@ -909,9 +957,16 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const overallPipelineProgressRate = percent(conversions.length, pipelinePopulation);
       const apprenticeScore = conversions.length === 0 ? 60 : resolvedConversionRate >= 75 ? 100 : resolvedConversionRate >= 60 ? 95 : resolvedConversionRate >= 40 ? 85 : resolvedConversionRate >= 25 ? 75 : 65;
       const overallScore = Math.round(organizationScore * 0.35 + technicianScore * 0.40 + apprenticeScore * 0.25);
-      const classifiedEmploymentChanges = employmentChanges
-        .filter(record => dateOnly(record.effectiveDate).startsWith('2026-'))
+      const archivedEmploymentChanges = EMPLOYMENT_CHANGE_ARCHIVE_2026
+        .filter(record => !isExcludedTestName(record.employeeName))
+        .map(classifyArchivedEmploymentChange);
+      const archivedChangeKeys = new Set(archivedEmploymentChanges.map(record => `${normalize(record.employeeName)}|${record.effectiveDate}`));
+      const systemEmploymentChanges = employmentChanges
+        .filter(record => dateOnly(record.effectiveDate).startsWith('2026-') && !isExcludedTestName(record.employeeName))
         .map(classifyEmploymentChange)
+        .filter(record => !archivedChangeKeys.has(`${normalize(record.employeeName)}|${record.effectiveDate}`))
+        .map(record => ({ ...record, source: 'HR Platform record not present in the December 11 archive' }));
+      const classifiedEmploymentChanges = [...archivedEmploymentChanges, ...systemEmploymentChanges]
         .sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate) || a.employeeName.localeCompare(b.employeeName));
       const mobilityCategories = [
         { id: 'compensation_benefits', label: 'Compensation & Benefit Adjustments', description: 'Pay, insurance, or 401(k) changes without a documented organizational move.' },
@@ -952,7 +1007,8 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
             { level: 'Senior Technician', purpose: 'Handle complex work and provide day-to-day technical leadership within the shop.', technicalScope: 'Leads advanced diagnosis and difficult repairs; serves as a first escalation point.', developmentResponsibility: 'Actively coaches Apprentices and Technicians, reviews work, and helps them build job proficiency.', advancementEvidence: 'Advanced technical results, mentoring effectiveness, quality leadership, and broad system knowledge.' },
             { level: 'Master Technician', purpose: 'Serve as Royal’s highest technical authority and formal capability builder.', technicalScope: 'Resolves the most complex cross-system issues, develops standards, and supports root-cause and quality improvement.', developmentResponsibility: 'Owns structured development, readiness assessment, and skill sign-off for Apprentices, Technicians, and future Senior Technicians.', advancementEvidence: 'Recognized mastery, trainer capability, certification depth, repeatable knowledge transfer, and enterprise-wide technical impact.' },
           ],
-          classificationNote: 'Each 2026 Employment Change record is counted once. Classification priority is Promotion, then Lateral Movement, then Compensation & Benefits, then Other, so a promotion with an associated pay change is not double-counted.',
+          dataSource: '2026 Employment Status Change Jotform archive exported December 11, 2026, supplemented by later HR Platform records not already present in the archive.',
+          classificationNote: 'Each 2026 Employment Change record is counted once. Test accounts are excluded. Classification priority is Promotion, then Lateral Movement, then Compensation & Benefits, then Other, so a promotion with an associated pay change is not double-counted.',
         },
         scoring: [
           { label: 'Organization Structure Balance', weight: 35, score: organizationScore },
@@ -1671,4 +1727,4 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
   return router;
 }
 
-module.exports = { classifyEmploymentChange, compensationRecord, createExecutiveRouter, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf };
+module.exports = { classifyArchivedEmploymentChange, classifyEmploymentChange, compensationRecord, createExecutiveRouter, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf };
