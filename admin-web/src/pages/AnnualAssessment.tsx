@@ -22,7 +22,7 @@ type Assessment = {
   subtitle: string;
   royalStandard: number;
   scoringBands: Array<{ minimum: number; maximum: number; label: string }>;
-  sections: Array<{ id: string; title: string; weight: number; status: string; dataConfidence: string; criteria: string[]; score?: number; scoreLabel?: string }>;
+  sections: Array<{ id: string; title: string; description?: string; weight: number; status: string; dataConfidence: string; criteria: string[]; score?: number; scoreLabel?: string }>;
   snapshot?: SnapshotMeta;
 };
 type WorkforceScore = { preliminaryScore: number; scoreLabel: string };
@@ -291,6 +291,7 @@ export default function AnnualAssessment() {
                   <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black uppercase tracking-wide text-slate-500">{section.status}</span>
                 </div>
                 <h3 className="mt-5 text-lg font-black text-slate-950">{section.title}</h3>
+                {section.description && <p className="mt-2 text-sm leading-6 text-slate-600">{section.description}</p>}
                 <p className="mt-2 text-[10px] font-bold uppercase tracking-wide text-slate-400">Assessment weight · {section.weight}%</p>
                 <div className="mt-4 rounded-xl bg-slate-50 p-4">
                   <div className="flex items-center justify-between gap-3 text-xs font-black uppercase tracking-wide">
