@@ -26,6 +26,7 @@ type Assessment = {
   snapshot?: SnapshotMeta;
 };
 type WorkforceScore = { preliminaryScore: number; scoreLabel: string };
+type TalentReadinessScore = { talentReadinessScore?: number };
 type SnapshotMeta = { year: number; version: number; status: string; businessCutoff: string; publishedAt: string; publishedBy: string; contentHash: string };
 type SnapshotStatus = { year: number; canPublish: boolean; hasPublishedSnapshot: boolean; latestVersion: number | null; versions: SnapshotMeta[] };
 
@@ -56,11 +57,12 @@ export default function AnnualAssessment() {
     Promise.all([
       api.get<Assessment>(`/executive/annual-assessment/2026${versionSuffix}`),
       api.get<WorkforceScore>(`/executive/annual-assessment/2026/workforce-stability${versionSuffix}`),
+      api.get<TalentReadinessScore>(`/executive/annual-assessment/2026/talent-readiness/bench-strength${versionSuffix}`),
       api.get<SnapshotStatus>("/executive/annual-assessment/2026/snapshots"),
     ])
-      .then(([assessmentResult, workforceResult, snapshotResult]) => {
+      .then(([assessmentResult, workforceResult, talentResult, snapshotResult]) => {
         const nextAssessment = assessmentResult.data;
-        nextAssessment.sections = nextAssessment.sections.map((section) => section.id === "workforce-stability" ? { ...section, score: workforceResult.data.preliminaryScore, scoreLabel: workforceResult.data.scoreLabel } : section);
+        nextAssessment.sections = nextAssessment.sections.map((section) => section.id === "workforce-stability" ? { ...section, score: workforceResult.data.preliminaryScore, scoreLabel: workforceResult.data.scoreLabel } : section.id === "talent-readiness" ? { ...section, score: talentResult.data.talentReadinessScore ?? section.score ?? 85, scoreLabel: "Strong" } : section);
         setAssessment(nextAssessment);
         setSnapshotStatus(snapshotResult.data);
         setState("ready");

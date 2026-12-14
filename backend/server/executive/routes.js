@@ -463,7 +463,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       ],
       sections: [
         { id: 'workforce-stability', title: 'Workforce Stability', weight: 25, status: 'Preliminary Score', dataConfidence: 'System Analysis + Myra Review', criteria: ['Company turnover versus target', 'Voluntary turnover', 'Early turnover', 'Location concentration', 'Technician retention', 'Critical-position stability'] },
-        { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Training completion rate', 'Workforce age distribution', 'Management and technical pipeline', 'Internal development and movement'] },
+        { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Final Score', score: 85, scoreLabel: 'Strong', dataConfidence: '2026 System Analysis + Reviewed Supporting Data', criteria: ['Training completion rate', 'Workforce age distribution', 'Management and technical pipeline', 'Internal development and movement'] },
         { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['External market alignment', 'Internal base-pay consistency', 'Job-title and job-family structure', 'FLSA and pay-type consistency', 'Compensation governance'] },
         { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Score Pending', dataConfidence: 'Readiness Assessment', criteria: ['Injury workflow readiness', 'Investigation and corrective-action design', 'OSHA tracking readiness', 'Cost and WC tracking readiness', 'Accident, Near Miss, and Unsafe Act readiness'] },
         { id: 'operational-recruitment-efficiency', title: 'Operational Efficiency', weight: 20, status: 'Score Pending', dataConfidence: 'Pending Review', criteria: ['Recruitment efficiency', 'Candidate conversion and no-starts', 'New-hire retention', 'Workflow completion time', 'Integration and administrative efficiency'] },
@@ -978,6 +978,15 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const overallPipelineProgressRate = percent(conversions.length, pipelinePopulation);
       const apprenticeScore = conversions.length === 0 ? 60 : resolvedConversionRate >= 75 ? 100 : resolvedConversionRate >= 60 ? 95 : resolvedConversionRate >= 40 ? 85 : resolvedConversionRate >= 25 ? 75 : 65;
       const overallScore = Math.round(organizationScore * 0.35 + technicianScore * 0.40 + apprenticeScore * 0.25);
+      const trainingCompletionScore = 90;
+      const workforceAgeScore = 80;
+      const internalMobilityScore = 75;
+      const talentReadinessScore = Math.round(
+        trainingCompletionScore * 0.25
+        + workforceAgeScore * 0.30
+        + overallScore * 0.25
+        + internalMobilityScore * 0.20,
+      );
       const archivedEmploymentChanges = EMPLOYMENT_CHANGE_ARCHIVE_2026
         .filter(record => !isExcludedTestName(record.employeeName))
         .map(classifyArchivedEmploymentChange);
@@ -997,7 +1006,14 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       ].map(category => ({ ...category, records: classifiedEmploymentChanges.filter(record => record.category === category.id) }));
 
       return res.json({
-        asOf: '2026-12-31', overallScore,
+        asOf: '2026-12-31', overallScore, benchStrengthScore: overallScore,
+        talentReadinessScore,
+        componentScores: {
+          trainingCompletion: trainingCompletionScore,
+          workforceAge: workforceAgeScore,
+          benchStrength: overallScore,
+          internalMobility: internalMobilityScore,
+        },
         organization: {
           score: organizationScore, activeEmployees: active.length, managers: managers.length, managementShare,
           administrativeSupport: administrativeSupport.length, administrativeShare, averageDirectReports: averageSpan,
@@ -1020,6 +1036,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           definition: 'The primary conversion rate uses resolved outcomes only: converted apprentices divided by converted plus departed apprentices. Current apprentices remain in development and are shown separately. Overall pipeline progress equals converted apprentices divided by the full pipeline population.',
         },
         internalMobility: {
+          score: internalMobilityScore,
           totalRecords: classifiedEmploymentChanges.length,
           categories: mobilityCategories,
           technicianCareerFramework: [
@@ -1030,6 +1047,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           ],
           dataSource: '2026 Employment Status Change Jotform archive exported December 11, 2026, supplemented by later HR Platform records not already present in the archive.',
           classificationNote: 'Each 2026 Employment Change record is counted once. Test accounts are excluded. Classification priority is Promotion, then Lateral Movement, then Compensation & Benefits, then Other, so a promotion with an associated pay change is not double-counted.',
+          scoringStandard: '75 reflects a documented foundation of promotions, lateral movement, and Apprentice-to-Technician conversions, while recognizing that the formal multi-level technician career path and repeatable internal advancement process are not yet fully implemented.',
         },
         scoring: [
           { label: 'Organization Structure Balance', weight: 35, score: organizationScore },
