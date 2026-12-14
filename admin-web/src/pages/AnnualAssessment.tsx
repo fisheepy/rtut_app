@@ -36,8 +36,9 @@ const assessmentColors = ["#1d4ed8", "#0891b2", "#7c3aed", "#059669", "#d97706"]
 const workforceStabilityPath = "/executive-intelligence/annual-assessment/2026/workforce-stability";
 const talentReadinessPath = "/executive-intelligence/annual-assessment/2026/talent-readiness";
 const safetyPerformancePath = "/executive-intelligence/annual-assessment/2026/safety-performance";
+const payStructurePath = "/executive-intelligence/annual-assessment/2026/pay-workforce-structure";
 const sectionPath = (id: string, version?: string | null) => {
-  const path = id === "workforce-stability" ? workforceStabilityPath : id === "talent-readiness" ? talentReadinessPath : id === "safety-performance" ? safetyPerformancePath : undefined;
+  const path = id === "workforce-stability" ? workforceStabilityPath : id === "talent-readiness" ? talentReadinessPath : id === "safety-performance" ? safetyPerformancePath : id === "pay-structure" ? payStructurePath : undefined;
   return path && version ? `${path}?version=${encodeURIComponent(version)}` : path;
 };
 
