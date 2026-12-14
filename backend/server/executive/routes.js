@@ -8,6 +8,7 @@ const { findEmployeeMatches } = require('./employeeMatcher');
 const { ensureNovemberSalaryEmploymentChanges } = require('../hrPlatform/novemberSalaryBackfill');
 const AGE_ROSTER_2026 = require('./ageRoster2026.json');
 const EMPLOYMENT_CHANGE_ARCHIVE_2026 = require('./employmentChangeArchive2026.json');
+const SAFETY_PERFORMANCE_2026 = require('./safetyPerformance2026.json');
 const { createAnnualSnapshotDocument, loadAnnualSnapshot, snapshotMeta, snapshotSection } = require('./annualSnapshots');
 
 const clean = value => value == null ? '' : String(value).trim();
@@ -465,7 +466,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         { id: 'workforce-stability', title: 'Workforce Stability', weight: 25, status: 'Preliminary Score', description: 'Measures Royal’s ability to retain employees, limit avoidable turnover, sustain critical roles, and maintain stability across locations.', dataConfidence: 'Validated System Data & Management Review', criteria: ['Company turnover versus target', 'Voluntary turnover', 'Early turnover', 'Location concentration', 'Technician retention', 'Critical-position stability'] },
         { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Final Score', score: 84, scoreLabel: 'Meets Royal Standard', description: 'Evaluates training completion, workforce continuity, management structure, and visible pathways for employees to build capability and advance internally.', dataConfidence: 'Validated System Data & Management Review', criteria: ['Training completion and location consistency', 'Workforce age and critical-role continuity', 'Management structure and span of control', 'Internal development and career pathways'] },
         { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Score Pending', description: 'Reviews external market alignment, internal pay consistency, job architecture, pay-type treatment, and compensation governance.', dataConfidence: 'Pending Review', criteria: ['External market alignment', 'Internal base-pay consistency', 'Job-title and job-family structure', 'FLSA and pay-type consistency', 'Compensation governance'] },
-        { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Score Pending', description: 'Assesses injury prevention, investigation quality, corrective action, OSHA readiness, and the effectiveness of safety-management controls.', dataConfidence: 'Readiness Assessment', criteria: ['Injury workflow readiness', 'Investigation and corrective-action design', 'OSHA tracking readiness', 'Cost and WC tracking readiness', 'Accident, Near Miss, and Unsafe Act readiness'] },
+        { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Preliminary Score', score: SAFETY_PERFORMANCE_2026.score, scoreLabel: SAFETY_PERFORMANCE_2026.scoreLabel, description: 'Measures incident and OSHA-recordable trends, injury concentration, prevention opportunities, cost severity, and workers’ compensation outcomes.', dataConfidence: 'Validated 2026 Safety Records & Management Review', criteria: ['Five-year incident and OSHA-recordable trend', 'Location, cause, and body-part concentration', 'Preventive control opportunities', 'Injury cost and severity', 'Workers’ compensation outcome'] },
         { id: 'operational-recruitment-efficiency', title: 'Operational Efficiency', weight: 20, status: 'Score Pending', description: 'Measures recruitment outcomes, workflow completion, new-hire retention, data integration, and administrative operating efficiency.', dataConfidence: 'Pending Review', criteria: ['Recruitment efficiency', 'Candidate conversion and no-starts', 'New-hire retention', 'Workflow completion time', 'Integration and administrative efficiency'] },
       ],
     });
@@ -497,10 +498,11 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     const revisionNote = clean(req.body?.revisionNote);
     const client = createClient();
     try {
-      const [assessment, workforceStability, benchStrength, overview] = await Promise.all([
+      const [assessment, workforceStability, benchStrength, safetyPerformance, overview] = await Promise.all([
         fetchDraftSection(req, '/api/executive/annual-assessment/2026'),
         fetchDraftSection(req, '/api/executive/annual-assessment/2026/workforce-stability'),
         fetchDraftSection(req, '/api/executive/annual-assessment/2026/talent-readiness/bench-strength'),
+        fetchDraftSection(req, '/api/executive/annual-assessment/2026/safety-performance'),
         fetchDraftSection(req, '/api/executive/overview'),
       ]);
       await client.connect();
@@ -519,6 +521,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           assessment,
           workforceStability,
           benchStrength,
+          safetyPerformance,
           overviewTurnover: overview.turnover,
         },
       });
@@ -536,6 +539,30 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     } finally {
       await client.close().catch(() => {});
     }
+  });
+
+  router.get('/annual-assessment/2026/safety-performance', async (req, res, next) => {
+    if (draftRequested(req) || !shouldLoadAnnualSnapshot(2026, req.query?.version)) return next();
+    const client = createClient();
+    try {
+      await client.connect();
+      const snapshot = await loadAnnualSnapshot(client.db(databaseName), 2026, req.query?.version);
+      const response = snapshotSection(snapshot, 'safetyPerformance');
+      if (response) return res.json(response);
+      return next();
+    } catch (error) {
+      console.error('Unable to load the published Safety Performance snapshot:', error);
+      return next();
+    } finally {
+      await client.close().catch(() => {});
+    }
+  });
+
+  router.get('/annual-assessment/2026/safety-performance', (req, res) => {
+    if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
+      return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
+    }
+    return res.json(SAFETY_PERFORMANCE_2026);
   });
 
   router.get('/annual-assessment/2026/workforce-stability', async (req, res) => {

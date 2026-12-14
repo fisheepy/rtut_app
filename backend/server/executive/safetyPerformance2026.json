@@ -1,0 +1,68 @@
+{
+  "year": 2026,
+  "title": "Safety Performance",
+  "score": 80,
+  "scoreLabel": "Meets Royal Standard",
+  "summary": "Royal maintained strong injury-cost control and favorable workers’ compensation renewal results, while the increase to 13 OSHA-recordable cases shows a clear need to reduce incident frequency and strengthen preventive controls.",
+  "annualComparison": [
+    { "year": 2022, "incidents": 10, "recordables": 10, "totalCost": 69903.27, "royalPaid": 5856.05, "workersCompPaid": 64047.22 },
+    { "year": 2023, "incidents": 19, "recordables": 10, "totalCost": 72276.72, "royalPaid": 8268.85, "workersCompPaid": 64007.87 },
+    { "year": 2024, "incidents": 24, "recordables": 11, "totalCost": 58589.09, "royalPaid": 11221.00, "workersCompPaid": 47368.09 },
+    { "year": 2025, "incidents": 12, "recordables": 8, "totalCost": 12002.75, "royalPaid": 8642.07, "workersCompPaid": 3360.68 },
+    { "year": 2026, "incidents": 18, "recordables": 13, "totalCost": 34396.08, "royalPaid": 25222.00, "workersCompPaid": 9174.08 }
+  ],
+  "components": [
+    { "id": "recordable-frequency", "title": "OSHA Recordable Frequency", "weight": 35, "score": 70, "result": "13 recordables · highest in the 2022–2026 comparison", "description": "Measures the direction and concentration of OSHA-recordable case counts. Exposure hours were not available, so this is a case-count trend rather than an OSHA incidence-rate calculation." },
+    { "id": "prevention-control", "title": "Prevention & Control Opportunities", "weight": 25, "score": 75, "result": "12 of 13 cases show a controllable work-process opportunity", "description": "Screens incident narratives for equipment, housekeeping, ergonomics, guarding, work-method, and environmental controls. This is a management screening, not a formal legal causation determination." },
+    { "id": "cost-severity", "title": "Injury Cost & Severity", "weight": 25, "score": 90, "result": "$34,396 total cost · below every year from 2022–2024", "description": "Evaluates total injury cost, Royal-paid cost, and workers’ compensation cost. The 2026 result remains above the unusually low 2025 result." },
+    { "id": "risk-financing", "title": "Safety Program & Risk Financing", "weight": 15, "score": 95, "result": "1.22 renewal factor · approximately $60,000 savings plus $71,000 credit", "description": "Recognizes the favorable 2027 workers’ compensation renewal outcome associated with 2025–2026 safety performance and claims management." }
+  ],
+  "locationFrequency": [
+    { "location": "Grand Rapids", "count": 4, "share": 30.8 },
+    { "location": "Hudsonville", "count": 4, "share": 30.8 },
+    { "location": "Dearborn", "count": 3, "share": 23.1 },
+    { "location": "Cleveland", "count": 1, "share": 7.7 },
+    { "location": "Off-site / Westland", "count": 1, "share": 7.7 }
+  ],
+  "causeFrequency": [
+    { "cause": "Struck by / contact with object", "count": 4, "share": 30.8 },
+    { "cause": "Overexertion / strain / forceful work", "count": 4, "share": 30.8 },
+    { "cause": "Cut / puncture / tool contact", "count": 3, "share": 23.1 },
+    { "cause": "Slip / fall", "count": 1, "share": 7.7 },
+    { "cause": "Motor vehicle", "count": 1, "share": 7.7 }
+  ],
+  "bodyFrequency": [
+    { "body": "Back / torso / core", "count": 6, "share": 46.2 },
+    { "body": "Upper extremity", "count": 3, "share": 23.1 },
+    { "body": "Head", "count": 2, "share": 15.4 },
+    { "body": "Foot", "count": 2, "share": 15.4 }
+  ],
+  "recordableCases": [
+    { "date": "2026-02-03", "employee": "Kyle Condon", "location": "Dearborn", "jobTitle": "Technician", "cause": "Struck by / contact with object", "body": "Right hand", "controlReview": "Tire-bar positioning and hand-clearance control" },
+    { "date": "2026-02-19", "employee": "Sam Hiscock", "location": "Hudsonville", "jobTitle": "Service Writer", "cause": "Overexertion / strain / forceful work", "body": "Abdomen", "controlReview": "Tool selection, task assignment, and body-mechanics review" },
+    { "date": "2026-03-25", "employee": "Jason Rohn", "location": "Cleveland", "jobTitle": "General Manager", "cause": "Overexertion / strain / forceful work", "body": "Back", "controlReview": "Ergonomic movement and material-handling review" },
+    { "date": "2026-03-31", "employee": "Tristan Kuprienko", "location": "Hudsonville", "jobTitle": "Service Technician Intern", "cause": "Cut / puncture / tool contact", "body": "Foot", "controlReview": "Housekeeping and puncture-resistant footwear review" },
+    { "date": "2026-04-30", "employee": "Alyssa Sowders", "location": "Off-site / Westland", "jobTitle": "Sales", "cause": "Motor vehicle", "body": "Back", "controlReview": "Third-party rear-end collision; limited direct work-process control" },
+    { "date": "2026-05-22", "employee": "Troy Boughner", "location": "Grand Rapids", "jobTitle": "Technician", "cause": "Struck by / contact with object", "body": "Head", "controlReview": "Overhead and under-vehicle clearance awareness" },
+    { "date": "2026-07-24", "employee": "Charlie Ulven", "location": "Grand Rapids", "jobTitle": "Technician", "cause": "Slip / fall", "body": "Ribs", "controlReview": "Step housekeeping, access method, and fall-path control" },
+    { "date": "2026-08-18", "employee": "Don Watts", "location": "Dearborn", "jobTitle": "Technician", "cause": "Overexertion / strain / forceful work", "body": "Back", "controlReview": "Lift-assist and two-person handling review" },
+    { "date": "2026-08-19", "employee": "Evan Wyman", "location": "Grand Rapids", "jobTitle": "Technician", "cause": "Cut / puncture / tool contact", "body": "Thumb", "controlReview": "Table-saw guarding, glove policy, and safe-work method" },
+    { "date": "2026-09-02", "employee": "Reagan Riley", "location": "Dearborn", "jobTitle": "Technician", "cause": "Struck by / contact with object", "body": "Torso / hip", "controlReview": "Safety-lock engagement and verification" },
+    { "date": "2026-09-14", "employee": "Cory Davidson", "location": "Hudsonville", "jobTitle": "Technician", "cause": "Overexertion / strain / forceful work", "body": "Foot", "controlReview": "Alternative installation tool and work-method review" },
+    { "date": "2026-10-19", "employee": "Marie Norder", "location": "Hudsonville", "jobTitle": "Janitorial", "cause": "Struck by / contact with object", "body": "Head", "controlReview": "Cabinet clearance and visual-warning review" },
+    { "date": "2026-11-03", "employee": "Todd Cornwell", "location": "Grand Rapids", "jobTitle": "Technician", "cause": "Cut / puncture / tool contact", "body": "Left arm", "controlReview": "Cut-resistant PPE and utility-knife work method" }
+  ],
+  "keyFindings": [
+    "Grand Rapids and Hudsonville account for 8 of 13 OSHA-recordable cases (61.5%).",
+    "Struck-by/contact and overexertion/strain events account for 8 of 13 recordables (61.5%).",
+    "Back, torso, and core injuries account for 6 of 13 recordables (46.2%).",
+    "Technicians and technician interns account for 10 of 13 OSHA-recordable cases (76.9%).",
+    "Twelve cases present a work-process or environmental control opportunity; one case was a third-party rear-end collision with limited direct control.",
+    "The 2026 total injury cost remained below 2022–2024, but both incident count and recordable count increased materially from 2025."
+  ],
+  "limitations": [
+    "Employee hours worked were not included, so OSHA TRIR and DART rates cannot be calculated or benchmarked accurately.",
+    "Preventability is presented as a control-opportunity screen based on incident narratives, not as a formal investigation conclusion.",
+    "The 2026 tracker is dated December 10, 2026; any later December event should be added before the annual report is published."
+  ]
+}

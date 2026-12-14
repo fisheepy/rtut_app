@@ -27,6 +27,7 @@ type Assessment = {
 };
 type WorkforceScore = { preliminaryScore: number; scoreLabel: string };
 type TalentReadinessScore = { talentReadinessScore?: number };
+type SafetyPerformanceScore = { score?: number; scoreLabel?: string };
 type SnapshotMeta = { year: number; version: number; status: string; businessCutoff: string; publishedAt: string; publishedBy: string; contentHash: string };
 type SnapshotStatus = { year: number; canPublish: boolean; hasPublishedSnapshot: boolean; latestVersion: number | null; versions: SnapshotMeta[] };
 
@@ -34,8 +35,9 @@ const sectionIcons = [UsersRound, Sparkles, TrendingUp, ShieldCheck, Building2];
 const assessmentColors = ["#1d4ed8", "#0891b2", "#7c3aed", "#059669", "#d97706"];
 const workforceStabilityPath = "/executive-intelligence/annual-assessment/2026/workforce-stability";
 const talentReadinessPath = "/executive-intelligence/annual-assessment/2026/talent-readiness";
+const safetyPerformancePath = "/executive-intelligence/annual-assessment/2026/safety-performance";
 const sectionPath = (id: string, version?: string | null) => {
-  const path = id === "workforce-stability" ? workforceStabilityPath : id === "talent-readiness" ? talentReadinessPath : undefined;
+  const path = id === "workforce-stability" ? workforceStabilityPath : id === "talent-readiness" ? talentReadinessPath : id === "safety-performance" ? safetyPerformancePath : undefined;
   return path && version ? `${path}?version=${encodeURIComponent(version)}` : path;
 };
 
@@ -58,11 +60,12 @@ export default function AnnualAssessment() {
       api.get<Assessment>(`/executive/annual-assessment/2026${versionSuffix}`),
       api.get<WorkforceScore>(`/executive/annual-assessment/2026/workforce-stability${versionSuffix}`),
       api.get<TalentReadinessScore>(`/executive/annual-assessment/2026/talent-readiness/bench-strength${versionSuffix}`),
+      api.get<SafetyPerformanceScore>(`/executive/annual-assessment/2026/safety-performance${versionSuffix}`),
       api.get<SnapshotStatus>("/executive/annual-assessment/2026/snapshots"),
     ])
-      .then(([assessmentResult, workforceResult, talentResult, snapshotResult]) => {
+      .then(([assessmentResult, workforceResult, talentResult, safetyResult, snapshotResult]) => {
         const nextAssessment = assessmentResult.data;
-        nextAssessment.sections = nextAssessment.sections.map((section) => section.id === "workforce-stability" ? { ...section, score: workforceResult.data.preliminaryScore, scoreLabel: workforceResult.data.scoreLabel } : section.id === "talent-readiness" ? { ...section, score: talentResult.data.talentReadinessScore ?? section.score ?? 84, scoreLabel: "Meets Royal Standard" } : section);
+        nextAssessment.sections = nextAssessment.sections.map((section) => section.id === "workforce-stability" ? { ...section, score: workforceResult.data.preliminaryScore, scoreLabel: workforceResult.data.scoreLabel } : section.id === "talent-readiness" ? { ...section, score: talentResult.data.talentReadinessScore ?? section.score ?? 84, scoreLabel: "Meets Royal Standard" } : section.id === "safety-performance" ? { ...section, score: safetyResult.data.score ?? section.score ?? 80, scoreLabel: safetyResult.data.scoreLabel ?? "Meets Royal Standard" } : section);
         setAssessment(nextAssessment);
         setSnapshotStatus(snapshotResult.data);
         setState("ready");
