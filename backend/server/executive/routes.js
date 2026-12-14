@@ -45,6 +45,10 @@ const easternDateKey = () => {
 // Before year-end this is today's Eastern date; after year-end it remains
 // frozen at December 31, 2026.
 const turnover2026AsOf = (dateKey = easternDateKey()) => dateKey > '2026-12-31' ? '2026-12-31' : dateKey;
+const shouldLoadAnnualSnapshot = (year, requestedVersion, dateKey = easternDateKey()) => {
+  if (requestedVersion != null && requestedVersion !== '') return true;
+  return dateKey > `${year}-12-31`;
+};
 const TURNOVER_Q3_2026 = [
   { location: 'Corporate', denominator: 23, voluntary: 1, involuntary: 0 },
   { location: 'Dearborn', denominator: 66, voluntary: 5, involuntary: 4 },
@@ -313,7 +317,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
   };
 
   router.get('/annual-assessment/2026', async (req, res, next) => {
-    if (draftRequested(req)) return next();
+    if (draftRequested(req) || !shouldLoadAnnualSnapshot(2026, req.query?.version)) return next();
     const client = createClient();
     try {
       await client.connect();
@@ -432,7 +436,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     try {
       await client.connect();
       const db = client.db(databaseName);
-      if (!draftRequested(req)) {
+      if (!draftRequested(req) && shouldLoadAnnualSnapshot(2026, req.query?.version)) {
         const snapshot = await loadAnnualSnapshot(db, 2026, req.query?.version);
         const response = snapshotSection(snapshot, 'workforceStability');
         if (response) return res.json(response);
@@ -766,7 +770,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     try {
       await client.connect();
       const db = client.db(databaseName);
-      if (!draftRequested(req)) {
+      if (!draftRequested(req) && shouldLoadAnnualSnapshot(2026, req.query?.version)) {
         const snapshot = await loadAnnualSnapshot(db, 2026, req.query?.version);
         const response = snapshotSection(snapshot, 'benchStrength');
         if (response) return res.json(response);
@@ -1018,7 +1022,9 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     try {
       await client.connect();
       const db = client.db(databaseName);
-      const annualSnapshot = draftRequested(req) ? null : await loadAnnualSnapshot(db, 2026, req.query?.version);
+      const annualSnapshot = draftRequested(req) || !shouldLoadAnnualSnapshot(2026, req.query?.version)
+        ? null
+        : await loadAnnualSnapshot(db, 2026, req.query?.version);
       const novemberBackfill = await ensureNovemberSalaryEmploymentChanges(db);
       if (novemberBackfill.inserted || novemberBackfill.updated || novemberBackfill.employeesNotFound.length) console.info('November 1 salary Employment Change reconciliation:', novemberBackfill);
       const trainingDataLive = easternDateKey() >= '2027-01-01';
@@ -1112,7 +1118,9 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const terminationByEmployeeId = new Map(terminationRecords.map(record => [clean(record.employeeId), record]));
       const currentTurnoverEmployees = employees.filter(employee => {
         const status = normalize(employee['Position Status']);
-        return !isExcludedTestEmployee(employee) && canonicalTurnoverLocation(employee.Location) !== 'Not Recorded' && !dateOnly(employee['Termination Date']) && ['active', 'leave'].includes(status);
+        return !isExcludedTestEmployee(employee) && !isPreEmploymentCancellation(employee)
+          && canonicalTurnoverLocation(employee.Location) !== 'Not Recorded'
+          && !dateOnly(employee['Termination Date']) && ['active', 'leave'].includes(status);
       });
       const q3TurnoverBase = TURNOVER_Q3_2026.map(row => ({ ...row }));
       const partsServiceQ3ByLocation = new Map([...PARTS_SERVICE_FACILITIES].map(location => [location, { location, denominator: 0, voluntary: 0, involuntary: 0 }]));
@@ -1162,7 +1170,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         retired: new Set(turnoverYear === 2026 ? TURNOVER_Q3_2026_EXCLUDED_EMPLOYEES.retired : []),
       };
       for (const employee of employees) {
-        if (isExcludedTestEmployee(employee)) continue;
+        if (isExcludedTestEmployee(employee) || isPreEmploymentCancellation(employee)) continue;
         const terminationDate = dateOnly(employee['Termination Date']);
         if (!terminationDate.startsWith(`${turnoverYear}-`)) continue;
         const terminationType = clean(employee['Termination Type'] || terminationByEmployeeId.get(String(employee._id))?.terminationType);
@@ -1171,7 +1179,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         if (exclusionType === 'retired') excludedTurnoverEmployees.retired.add(employeeName(employee) || 'Name Not Recorded');
       }
       for (const employee of employees) {
-        if (isExcludedTestEmployee(employee)) continue;
+        if (isExcludedTestEmployee(employee) || isPreEmploymentCancellation(employee)) continue;
         const hireDate = employeeHireDate(employee);
         const terminationDate = dateOnly(employee['Termination Date']);
         if (!terminationDate || terminationDate < '2026-10-01' || terminationDate > turnoverAsOf || (hireDate && terminationDate < hireDate)) continue;
@@ -1597,4 +1605,4 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
   return router;
 }
 
-module.exports = { compensationRecord, createExecutiveRouter, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, turnover2026AsOf };
+module.exports = { compensationRecord, createExecutiveRouter, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf };

@@ -1,12 +1,18 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { compensationRecord, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, turnover2026AsOf } = require('./routes');
+const { compensationRecord, defaultPartsServiceClassification, employeeHireDate, employmentChangeIncomplete, findEmployeeMatches, findLocationMatch, isPartsServiceFacilityEmployee, isPreEmploymentCancellation, locationEmployeeDetails, partsServiceClassificationMap, shouldLoadAnnualSnapshot, turnover2026AsOf } = require('./routes');
 const { EXECUTIVE_TOOLS, createToolResolver, extractOutputText } = require('./smartAi');
 
 test('uses one effective-date cutoff for every 2026 YTD turnover view', () => {
   assert.equal(turnover2026AsOf('2026-12-14'), '2026-12-14');
   assert.equal(turnover2026AsOf('2026-12-31'), '2026-12-31');
   assert.equal(turnover2026AsOf('2027-01-01'), '2026-12-31');
+});
+
+test('keeps the in-progress annual assessment live until the reporting year closes', () => {
+  assert.equal(shouldLoadAnnualSnapshot(2026, undefined, '2026-12-14'), false);
+  assert.equal(shouldLoadAnnualSnapshot(2026, '1', '2026-12-14'), true);
+  assert.equal(shouldLoadAnnualSnapshot(2026, undefined, '2027-01-01'), true);
 });
 
 test('matches an employee full name without partial last-name collisions', () => {
