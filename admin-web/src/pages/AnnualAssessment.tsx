@@ -37,8 +37,9 @@ const workforceStabilityPath = "/executive-intelligence/annual-assessment/2026/w
 const talentReadinessPath = "/executive-intelligence/annual-assessment/2026/talent-readiness";
 const safetyPerformancePath = "/executive-intelligence/annual-assessment/2026/safety-performance";
 const payStructurePath = "/executive-intelligence/annual-assessment/2026/pay-workforce-structure";
+const operationalEfficiencyPath = "/executive-intelligence/annual-assessment/2026/operational-efficiency";
 const sectionPath = (id: string, version?: string | null) => {
-  const path = id === "workforce-stability" ? workforceStabilityPath : id === "talent-readiness" ? talentReadinessPath : id === "safety-performance" ? safetyPerformancePath : id === "pay-structure" ? payStructurePath : undefined;
+  const path = id === "workforce-stability" ? workforceStabilityPath : id === "talent-readiness" ? talentReadinessPath : id === "safety-performance" ? safetyPerformancePath : id === "pay-structure" ? payStructurePath : id === "operational-recruitment-efficiency" ? operationalEfficiencyPath : undefined;
   return path && version ? `${path}?version=${encodeURIComponent(version)}` : path;
 };
 

@@ -23,6 +23,7 @@ import WorkforceStabilityAssessment from './pages/WorkforceStabilityAssessment'
 import TalentReadinessAssessment from './pages/TalentReadinessAssessment'
 import SafetyPerformanceAssessment from './pages/SafetyPerformanceAssessment'
 import PayWorkforceStructureAssessment from './pages/PayWorkforceStructureAssessment'
+import OperationalEfficiencyAssessment from './pages/OperationalEfficiencyAssessment'
 
 type AdminUser = {
   firstName?: string
@@ -350,6 +351,7 @@ export default function App() {
           <Route path="/executive-intelligence/annual-assessment/2026/talent-readiness" element={<TalentReadinessAssessment />} />
           <Route path="/executive-intelligence/annual-assessment/2026/safety-performance" element={<SafetyPerformanceAssessment />} />
           <Route path="/executive-intelligence/annual-assessment/2026/pay-workforce-structure" element={<PayWorkforceStructureAssessment />} />
+          <Route path="/executive-intelligence/annual-assessment/2026/operational-efficiency" element={<OperationalEfficiencyAssessment />} />
           <Route path="/payroll-verification" element={<PayrollVerification />} />
           <Route path="/insurance-breakout" element={<InsuranceBreakout />} />
           <Route path="/commission-roster" element={<CommissionRoster />} />

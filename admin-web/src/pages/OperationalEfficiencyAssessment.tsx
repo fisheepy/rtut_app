@@ -1,0 +1,56 @@
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, BriefcaseBusiness, CheckCircle2, Database, Network, UsersRound } from "lucide-react";
+import { Link } from "react-router-dom";
+import { api } from "../shared/api";
+
+type Data = {
+  score: number; scoreLabel: string; employeeBase: number;
+  companyApp: { registered: number; eligible: number; rate: number };
+  glovebox: { registered: number; eligible: number; rate: number };
+  recruitment: { spend: number; impressions: number; clicks: number; applyStarts: number; applications: number; trackedOutcomes: number; actualHires: number; withdrawn: number; declined: number };
+};
+
+const components = [
+  { title: "Recruitment Efficiency", weight: 30, score: 80, icon: BriefcaseBusiness, description: "Measures recruiting spend, applicant funnel productivity, confirmed hiring outcomes, and candidate loss before start." },
+  { title: "Employee Platform Adoption", weight: 25, score: 80, icon: UsersRound, description: "Measures whether employees have activated the systems required for communication, records, benefits, and self-service." },
+  { title: "Workflow Digitization & Integration", weight: 30, score: 95, icon: Network, description: "Measures how fully core workforce and safety processes have moved from fragmented files and handoffs into structured, connected workflows." },
+  { title: "Management Visibility & Control", weight: 15, score: 95, icon: Database, description: "Measures real-time access to headcount, workflow status, history, turnover, reporting, and executive decision support." },
+];
+
+const money = (value: number) => value.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
+
+export default function OperationalEfficiencyAssessment() {
+  const [data, setData] = useState<Data | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { api.get<Data>("/executive/annual-assessment/2026/operational-efficiency").then(r => setData(r.data)).catch(() => setError("Operational Efficiency data could not be loaded.")); }, []);
+  const recruiting = useMemo(() => data ? {
+    costPerHire: data.recruitment.spend / data.recruitment.actualHires,
+    applyToHire: data.recruitment.actualHires / data.recruitment.applications,
+    trackedConversion: data.recruitment.actualHires / data.recruitment.trackedOutcomes,
+    lossRate: (data.recruitment.withdrawn + data.recruitment.declined) / data.recruitment.trackedOutcomes,
+  } : null, [data]);
+  if (error) return <div className="rounded-3xl border border-rose-200 bg-rose-50 p-8 font-bold text-rose-800">{error}</div>;
+  if (!data || !recruiting) return <div className="grid min-h-[50vh] place-items-center text-sm font-bold text-slate-500">Loading Operational Efficiency…</div>;
+  return <div className="space-y-7">
+    <Link className="inline-flex items-center gap-2 text-sm font-bold text-indigo-700" to="/executive-intelligence/annual-assessment/2026"><ArrowLeft className="h-4 w-4"/>Back to Annual Assessment</Link>
+    <section className="rounded-3xl bg-gradient-to-br from-slate-950 via-amber-950 to-orange-800 p-8 text-white shadow-xl">
+      <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-200">2026 Human Capital &amp; Safety Annual Assessment</p>
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-6"><div><h1 className="text-4xl font-black">Operational Efficiency</h1><p className="mt-3 max-w-3xl text-sm leading-6 text-amber-50/85">Recruiting outcomes, employee system adoption, connected workflow coverage, and management visibility since the HR &amp; Safety Platform launched in October 2026.</p></div><div className="rounded-2xl bg-white/10 px-6 py-4 text-center"><div className="text-5xl font-black">{data.score}</div><div className="text-xs font-bold uppercase tracking-widest">/ 100 · {data.scoreLabel}</div></div></div>
+      <p className="mt-5 rounded-xl border border-amber-200/20 bg-black/15 px-4 py-3 text-sm text-amber-50">Preliminary score: ADP and Wellness Portal registration data will be incorporated before the 2026 assessment is finalized.</p>
+    </section>
+
+    <section><h2 className="text-2xl font-black text-slate-950">Four scoring components</h2><div className="mt-4 grid gap-4 md:grid-cols-2">{components.map((item) => <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" key={item.title}><div className="flex items-start justify-between gap-4"><div className="flex gap-3"><span className="rounded-xl bg-amber-100 p-2 text-amber-800"><item.icon className="h-5 w-5"/></span><div><h3 className="font-black text-slate-950">{item.title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{item.description}</p></div></div><div className="shrink-0 text-right"><div className="text-2xl font-black text-slate-950">{item.score}</div><div className="text-xs font-bold text-slate-500">{item.weight}% weight</div></div></div></article>)}</div></section>
+
+    <section className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm"><p className="text-xs font-black uppercase tracking-[0.2em] text-indigo-700">Component 1</p><h2 className="mt-2 text-2xl font-black">2026 Recruitment Efficiency</h2><p className="mt-2 text-sm text-slate-600">Indeed produced high applicant reach at a low application cost, but the confirmed hire yield and pre-start loss identify the main improvement opportunity.</p><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[
+      ["Indeed spend", money(data.recruitment.spend)], ["Applications", data.recruitment.applications.toLocaleString()], ["Actual hires", String(data.recruitment.actualHires)], ["Cost per actual hire", money(recruiting.costPerHire)], ["Apply-to-hire yield", percent(recruiting.applyToHire)], ["Tracked outcome conversion", percent(recruiting.trackedConversion)], ["Withdrawn / declined", `${data.recruitment.withdrawn + data.recruitment.declined} of ${data.recruitment.trackedOutcomes}`], ["Pre-start loss", percent(recruiting.lossRate)]
+    ].map(([label,value]) => <div className="rounded-xl bg-slate-50 p-4" key={label}><div className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</div><div className="mt-1 text-xl font-black text-slate-950">{value}</div></div>)}</div><p className="mt-4 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950">The workbook’s “13 hired” field includes withdrawn candidates. The operational assessment therefore uses 8 confirmed hires, 4 withdrawals, and 1 declined offer.</p></section>
+
+    <section className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm"><p className="text-xs font-black uppercase tracking-[0.2em] text-indigo-700">Component 2</p><h2 className="mt-2 text-2xl font-black">Employee Platform Adoption</h2><div className="mt-5 space-y-4">{[
+      { name: "Company App", count: `${data.companyApp.registered} of ${data.companyApp.eligible}`, rate: data.companyApp.rate, tone: "bg-indigo-600" },
+      { name: "Glovebox", count: `${data.glovebox.registered} of ${data.glovebox.eligible}`, rate: data.glovebox.rate, tone: "bg-emerald-600" },
+    ].map(row => <div key={row.name}><div className="flex justify-between text-sm font-bold"><span>{row.name}</span><span>{row.count} · {percent(row.rate)}</span></div><div className="mt-2 h-3 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${row.tone}`} style={{ width: `${Math.min(row.rate * 100, 100)}%` }}/></div></div>)}<div className="grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-dashed border-slate-300 p-4"><b>ADP registration</b><p className="text-sm text-slate-500">Data pending</p></div><div className="rounded-xl border border-dashed border-slate-300 p-4"><b>Wellness Portal registration</b><p className="text-sm text-slate-500">Data pending</p></div></div></div><p className="mt-4 text-xs text-slate-500">Current eligible employee base: {data.employeeBase}. Test/developer accounts and terminated employees are excluded.</p></section>
+
+    <section className="grid gap-5 lg:grid-cols-2"><article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm"><p className="text-xs font-black uppercase tracking-[0.2em] text-indigo-700">Component 3</p><h2 className="mt-2 text-2xl font-black">Workflow Digitization &amp; Integration</h2><div className="mt-4 space-y-3">{["New Hire and onboarding tracking", "Termination and manager-transition controls", "Employment Change history and payroll handoff", "FMLA / ADA / Medical Leave case management", "Injury and OSHA-recordable tracking", "Training assignment and completion tracking", "Monthly HR & Safety Summary", "Connected compensation and executive reporting"].map(item => <div className="flex gap-2 text-sm font-semibold text-slate-700" key={item}><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"/>{item}</div>)}</div></article><article className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm"><p className="text-xs font-black uppercase tracking-[0.2em] text-indigo-700">Component 4</p><h2 className="mt-2 text-2xl font-black">Management Visibility &amp; Control</h2><div className="mt-4 space-y-3">{["Live headcount and location drill-down", "Current and historical workflow search", "Case status, ownership, and review controls", "Turnover and workforce stability analysis", "Compensation and market-alignment analysis", "Executive dashboard and read-only AI access", "Downloadable management reports and audit history"].map(item => <div className="flex gap-2 text-sm font-semibold text-slate-700" key={item}><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"/>{item}</div>)}</div><div className="mt-5 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600"><b className="text-slate-950">2027 measurement baseline:</b> capture workflow completion time, overdue/open cases, rework, duplicate entry, and report-preparation time. These measures will quantify the efficiency gain that 2026 system coverage currently demonstrates operationally.</div></article></section>
+  </div>;
+}

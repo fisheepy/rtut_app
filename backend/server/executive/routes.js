@@ -468,9 +468,33 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Final Score', score: 84, scoreLabel: 'Meets Royal Standard', description: 'Evaluates training completion, workforce continuity, management structure, and visible pathways for employees to build capability and advance internally.', dataConfidence: 'Validated System Data & Management Review', criteria: ['Training completion and location consistency', 'Workforce age and critical-role continuity', 'Management structure and span of control', 'Internal development and career pathways'] },
         { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Final Score', score: 86, scoreLabel: 'Strong', description: 'Royal’s pay structure is strong overall: Salary and Hourly classifications are generally consistent, same-position base pay is broadly aligned, and external-market review is concentrated on positions below the applicable market low end. The principal development need is clearer career leveling for large technical and operational job populations.', dataConfidence: 'Validated Compensation Analysis & Management Review', criteria: ['FLSA and pay-type consistency', 'Job-family and career architecture', 'Same-position base-pay consistency', 'Positions below external market low end'] },
         { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Preliminary Score', score: SAFETY_PERFORMANCE_2026.score, scoreLabel: SAFETY_PERFORMANCE_2026.scoreLabel, description: 'Measures incident and OSHA-recordable trends, injury concentration, prevention opportunities, cost severity, and workers’ compensation outcomes.', dataConfidence: 'Validated 2026 Safety Records & Management Review', criteria: ['Five-year incident and OSHA-recordable trend', 'Location, cause, and body-part concentration', 'Preventive control opportunities', 'Injury cost and severity', 'Workers’ compensation outcome'] },
-        { id: 'operational-recruitment-efficiency', title: 'Operational Efficiency', weight: 20, status: 'Score Pending', description: 'Measures recruitment outcomes, workflow completion, new-hire retention, data integration, and administrative operating efficiency.', dataConfidence: 'Pending Review', criteria: ['Recruitment efficiency', 'Candidate conversion and no-starts', 'New-hire retention', 'Workflow completion time', 'Integration and administrative efficiency'] },
+        { id: 'operational-recruitment-efficiency', title: 'Operational Efficiency', weight: 20, status: 'Preliminary Score', score: 87, scoreLabel: 'Strong', description: 'Evaluates recruiting conversion and cost, employee adoption of company systems, workflow digitization, data integration, and management visibility. The 2026 platform foundation is strong; ADP and Wellness Portal registration data remain to be added before final scoring.', dataConfidence: 'Validated Recruiting & System Adoption Data; Additional Portal Data Pending', criteria: ['Recruiting cost and conversion', 'Employee platform registration', 'Workflow digitization and data integration', 'Management visibility and reporting'] },
       ],
     });
+  });
+
+  router.get('/annual-assessment/2026/operational-efficiency', async (req, res) => {
+    if (!isMyra(req)) return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
+    const client = createClient();
+    try {
+      await client.connect();
+      const employees = await client.db(databaseName).collection('employees').find({}).toArray();
+      const eligible = employees.filter(employee => !isExcludedTestEmployee(employee) && !isTerminated(employee));
+      const registered = eligible.filter(employee => employee.isActivated === true || Boolean(clean(employee['App Registration Date'])));
+      const employeeBase = eligible.length;
+      const gloveboxMembers = 190;
+      return res.json({
+        score: 87,
+        scoreLabel: 'Strong',
+        employeeBase,
+        companyApp: { registered: registered.length, eligible: employeeBase, rate: employeeBase ? registered.length / employeeBase : 0 },
+        glovebox: { registered: gloveboxMembers, eligible: employeeBase, rate: employeeBase ? gloveboxMembers / employeeBase : 0, source: 'Management-provided membership count' },
+        recruitment: { spend: 29385.5, impressions: 465620, clicks: 15660, applyStarts: 2580, applications: 2261, trackedOutcomes: 13, actualHires: 8, withdrawn: 4, declined: 1 },
+      });
+    } catch (error) {
+      console.error('Unable to load Operational Efficiency assessment:', error);
+      return res.status(500).json({ error: 'Operational Efficiency data could not be loaded.' });
+    } finally { await client.close().catch(() => {}); }
   });
 
   router.get('/annual-assessment/2026/snapshots', async (req, res) => {
