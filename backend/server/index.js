@@ -1511,6 +1511,98 @@ app.get('/api/compensation/gross-pay-analysis', requireCompensationSession, asyn
     res.status(500).json({ error: 'Compensation Analysis could not be loaded.' });
   } finally { await client.close(); }
 });
+app.post('/api/compensation/internal-base-pay-report.xlsx', requireCompensationSession, async (req, res) => {
+  try {
+    const ExcelJS = require('exceljs');
+    const groups = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 100) : [];
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Royal Truck and Utility Trailer';
+    workbook.created = new Date();
+
+    const styleHeader = (sheet, color = 'FF78350F') => {
+      const header = sheet.getRow(1);
+      header.height = 27;
+      header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: color } };
+      header.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      sheet.autoFilter = { from: 'A1', to: sheet.getRow(1).lastCell.address };
+      sheet.views = [{ state: 'frozen', ySplit: 1 }];
+      sheet.eachRow((row, rowNumber) => {
+        if (rowNumber > 1) row.alignment = { vertical: 'top', wrapText: true };
+        row.eachCell(cell => { cell.border = { bottom: { style: 'thin', color: { argb: 'FFFDE68A' } } }; });
+      });
+    };
+
+    const summary = workbook.addWorksheet('Executive Summary');
+    summary.columns = [
+      { header: 'Measure', key: 'measure', width: 42 },
+      { header: 'Result', key: 'result', width: 24 },
+      { header: 'Review Standard', key: 'standard', width: 78 },
+    ];
+    summary.addRows([
+      { measure: 'Report', result: 'Internal Base-Pay Consistency', standard: String(req.body?.generatedFor || '2026 Human Capital & Safety Annual Assessment') },
+      { measure: 'Eligible employee records reviewed', result: Number(req.body?.eligibleEmployees) || 0, standard: 'Only job titles with at least 5 employees and valid base-pay data are included.' },
+      { measure: 'Employees at or below same-title P10', result: Number(req.body?.bottomEmployees) || 0, standard: 'Primary review population. The report intentionally does not present an aggregate percentage.' },
+      { measure: 'Employees below same-title median', result: Number(req.body?.belowMedianEmployees) || 0, standard: 'Distribution context only. The report intentionally does not present an aggregate percentage.' },
+      { measure: 'Pay measure', result: 'Base pay', standard: 'Salary: regular annual pay. Hourly: hourly rate. Gross pay, commission, overtime, and bonus are excluded.' },
+    ]);
+    styleHeader(summary, 'FF451A03');
+
+    const positions = workbook.addWorksheet('Position Review');
+    positions.columns = [
+      { header: 'Pay Type', key: 'payType', width: 14 },
+      { header: 'Job Title', key: 'jobTitle', width: 36 },
+      { header: 'Employees Reviewed', key: 'reviewed', width: 20 },
+      { header: 'P10 Threshold', key: 'p10', width: 18 },
+      { header: 'Employees at / below P10', key: 'bottomCount', width: 24 },
+      { header: 'Actual Position Share', key: 'bottomShare', width: 22 },
+      { header: 'Median', key: 'median', width: 18 },
+      { header: 'Employees Below Median', key: 'belowMedianCount', width: 24 },
+      { header: 'Below-Median Share', key: 'belowMedianShare', width: 22 },
+    ];
+
+    const detail = workbook.addWorksheet('Employee Detail');
+    detail.columns = [
+      { header: 'Pay Type', key: 'payType', width: 14 },
+      { header: 'Job Title', key: 'jobTitle', width: 36 },
+      { header: 'Employee', key: 'employee', width: 30 },
+      { header: 'Base Pay', key: 'pay', width: 18 },
+      { header: 'P10 Threshold', key: 'p10', width: 18 },
+      { header: 'Median', key: 'median', width: 18 },
+      { header: 'At / Below P10', key: 'bottom10', width: 18 },
+      { header: 'Below Median', key: 'belowMedian', width: 18 },
+    ];
+
+    groups.forEach(group => {
+      const reviewed = Number(group.reviewed) || 0;
+      const bottom = Array.isArray(group.bottomEmployees) ? group.bottomEmployees : [];
+      const belowMedian = Array.isArray(group.belowMedianEmployees) ? group.belowMedianEmployees : [];
+      positions.addRow({
+        payType: String(group.payType || ''), jobTitle: String(group.jobTitle || ''), reviewed,
+        p10: Number(group.p10) || 0, bottomCount: bottom.length, bottomShare: reviewed ? bottom.length / reviewed : 0,
+        median: Number(group.median) || 0, belowMedianCount: belowMedian.length, belowMedianShare: reviewed ? belowMedian.length / reviewed : 0,
+      });
+      const bottomNames = new Set(bottom.map(employee => String(employee?.name || '')));
+      belowMedian.forEach(employee => detail.addRow({
+        payType: String(group.payType || ''), jobTitle: String(group.jobTitle || ''), employee: String(employee?.name || ''),
+        pay: Number(employee?.pay) || 0, p10: Number(group.p10) || 0, median: Number(group.median) || 0,
+        bottom10: bottomNames.has(String(employee?.name || '')) ? 'Yes' : 'No', belowMedian: 'Yes',
+      }));
+    });
+    [positions, detail].forEach(sheet => {
+      styleHeader(sheet);
+      ['p10', 'median', 'pay'].forEach(key => { const column = sheet.getColumn(key); if (column) column.numFmt = '$#,##0.00'; });
+      ['bottomShare', 'belowMedianShare'].forEach(key => { const column = sheet.getColumn(key); if (column) column.numFmt = '0.0%'; });
+    });
+    const buffer = await workbook.xlsx.writeBuffer();
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="Royal_Internal_Base_Pay_Consistency_Report_${new Date().toISOString().slice(0, 10)}.xlsx"`);
+    res.send(Buffer.from(buffer));
+  } catch (error) {
+    console.error('Unable to create internal base-pay consistency report:', error);
+    res.status(500).json({ error: 'The internal base-pay consistency report could not be created.' });
+  }
+});
 app.post('/api/compensation/hourly-employee-report.xlsx', requireCompensationSession, async (req, res) => {
   try {
     const ExcelJS = require('exceljs');
