@@ -11,6 +11,7 @@ const AGE_ROSTER_2026 = require('./ageRoster2026.json');
 const EMPLOYMENT_CHANGE_ARCHIVE_2026 = require('./employmentChangeArchive2026.json');
 const SAFETY_PERFORMANCE_2026 = require('./safetyPerformance2026.json');
 const { createAnnualSnapshotDocument, loadAnnualSnapshot, snapshotMeta, snapshotSection } = require('./annualSnapshots');
+const { buildEarliestAcceptanceMap, resolveAppRegistrationDate } = require('../registrationDate');
 
 const clean = value => value == null ? '' : String(value).trim();
 const normalize = value => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -478,9 +479,16 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     const client = createClient();
     try {
       await client.connect();
-      const employees = await client.db(databaseName).collection('employees').find({}).toArray();
+      const db = client.db(databaseName);
+      const employees = await db.collection('employees').find({}).toArray();
       const eligible = employees.filter(employee => !isExcludedTestEmployee(employee) && !isTerminated(employee));
-      const registered = eligible.filter(employee => employee.isActivated === true || Boolean(clean(employee['App Registration Date'])));
+      const usernames = eligible.map(employee => clean(employee.username)).filter(Boolean);
+      const acceptances = usernames.length
+        ? await db.collection('disclaimer acceptances').find({ accepted: true, username: { $in: usernames } })
+          .collation({ locale: 'en', strength: 2 }).project({ username: 1, timestamp: 1, accepted: 1 }).toArray()
+        : [];
+      const earliestAcceptanceByUsername = buildEarliestAcceptanceMap(acceptances);
+      const registered = eligible.filter(employee => normalize(employee.isActivated) === 'true' || Boolean(resolveAppRegistrationDate(employee, earliestAcceptanceByUsername)));
       const employeeBase = eligible.length;
       const gloveboxMembers = 190;
       return res.json({
