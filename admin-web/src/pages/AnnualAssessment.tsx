@@ -165,12 +165,14 @@ export default function AnnualAssessment() {
       <section className="rounded-3xl border border-slate-200 bg-slate-950 p-7 text-white shadow-xl">
         <div className="grid gap-7 lg:grid-cols-[0.72fr_1.28fr] lg:items-center">
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-300">Royal Management Standard</p>
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-cyan-300">2026 Enterprise Assessment Score</p>
             <div className="mt-3 flex items-end gap-2">
-              <span className="text-7xl font-black leading-none">{assessment.royalStandard}</span>
+              <span className="text-7xl font-black leading-none">{overallScore}</span>
               <span className="pb-2 text-xl font-black text-slate-400">/ 100</span>
             </div>
-            <p className="mt-4 text-sm leading-6 text-slate-300">Scores at or above 75 meet Royal's management standard. The 2026 results will become the internal baseline for future annual comparisons.</p>
+            <p className="mt-3 text-xl font-black text-emerald-300">{overallLabel}</p>
+            <p className="mt-4 inline-flex rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-bold text-slate-200">Royal Management Standard: {assessment.royalStandard}</p>
+            <p className="mt-3 text-sm leading-6 text-slate-300">The 2026 result exceeds Royal's management standard and becomes the internal baseline for future annual comparisons.</p>
           </div>
           <div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
