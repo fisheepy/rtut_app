@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BriefcaseBusiness, CheckCircle2, Database, Network, UsersRound } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, CheckCircle2, Network, UsersRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../shared/api";
 
