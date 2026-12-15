@@ -489,7 +489,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         : [];
       const earliestAcceptanceByUsername = buildEarliestAcceptanceMap(acceptances);
       const registered = eligible.filter(employee => normalize(employee.isActivated) === 'true' || Boolean(resolveAppRegistrationDate(employee, earliestAcceptanceByUsername)));
-      const hrEmployees = eligible.filter(employee => /^(director of human resources|human resources manager|hr and safety specialist)$/i.test(clean(employee['Job Title'])));
+      const hrFte = 2.5;
       const employeeBase = eligible.length;
       const gloveboxMembers = 190;
       return res.json({
@@ -499,7 +499,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         companyApp: { registered: registered.length, eligible: employeeBase, rate: employeeBase ? registered.length / employeeBase : 0 },
         glovebox: { registered: gloveboxMembers, eligible: employeeBase, rate: employeeBase ? gloveboxMembers / employeeBase : 0, source: 'Management-provided membership count' },
         adp: { registered: 202, eligible: employeeBase, rate: employeeBase ? 202 / employeeBase : 0, source: 'Management-provided registration count' },
-        hrOperatingLeverage: { hrEmployees: hrEmployees.length, employeeBase, hrPer100: employeeBase ? hrEmployees.length / employeeBase * 100 : 0, employeesPerHr: hrEmployees.length ? employeeBase / hrEmployees.length : 0, shrmMedianPer100: 1.98 },
+        hrOperatingLeverage: { hrEmployees: hrFte, employeeBase, hrPer100: employeeBase ? hrFte / employeeBase * 100 : 0, employeesPerHr: employeeBase / hrFte, shrmMedianPer100: 1.98, source: 'Management-confirmed HR FTE' },
         recruitment: { spend: 29385.5, impressions: 465620, clicks: 15660, applyStarts: 2580, applications: 2261, trackedOutcomes: 13, actualHires: 8, withdrawn: 4, declined: 1 },
       });
     } catch (error) {
