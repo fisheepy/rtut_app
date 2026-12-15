@@ -115,6 +115,8 @@ export default function AnnualAssessment() {
   const scoredSections = assessment.sections.filter((section) => typeof section.score === "number");
   const completedWeight = scoredSections.reduce((sum, section) => sum + section.weight, 0);
   const completedContribution = scoredSections.reduce((sum, section) => sum + (section.score || 0) * section.weight / 100, 0);
+  const overallScore = completedWeight ? Math.round(completedContribution / completedWeight * 100) : 0;
+  const overallLabel = overallScore >= 85 ? "Strong" : overallScore >= 75 ? "Meets Royal Standard" : overallScore >= 60 ? "Improvement Needed" : "Priority Attention";
 
   return (
     <div className="flex flex-col gap-7">
@@ -188,6 +190,8 @@ export default function AnnualAssessment() {
             <div className="relative mt-7 h-3 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500">
               <div className="absolute -top-3 h-9 w-1 rounded-full bg-white shadow-lg" style={{ left: `${assessment.royalStandard}%` }} />
               <span className="absolute top-5 -translate-x-1/2 text-xs font-black text-cyan-200" style={{ left: `${assessment.royalStandard}%` }}>75 standard</span>
+              <div className="absolute -top-3 grid h-9 w-9 -translate-x-1/2 place-items-center rounded-full border-2 border-white bg-cyan-400 text-xs font-black text-slate-950 shadow-lg" style={{ left: `${overallScore}%` }}>{overallScore}</div>
+              <span className="absolute -top-9 -translate-x-1/2 whitespace-nowrap text-xs font-black text-cyan-200" style={{ left: `${overallScore}%` }}>2026 final score</span>
             </div>
           </div>
         </div>
@@ -232,10 +236,10 @@ export default function AnnualAssessment() {
           <div className="absolute left-1/2 top-[40.5%] z-20 grid h-[158px] w-[158px] -translate-x-1/2 place-items-center rounded-full border border-white/80 bg-white/35 shadow-[0_18px_45px_rgba(15,23,42,0.24)] backdrop-blur-[2px]">
             <div className="grid h-[132px] w-[132px] place-items-center rounded-full border-[4px] border-white bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950 px-3 text-center text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_10px_24px_rgba(15,23,42,0.30)]">
               <div>
-                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-300">2026 partial result</p>
-                <p className="mt-1.5 text-[26px] font-black leading-none">{completedContribution.toFixed(1)} / {completedWeight}</p>
+                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-cyan-300">2026 final score</p>
+                <p className="mt-1.5 text-[34px] font-black leading-none">{overallScore}</p>
                 <div className="mx-auto mt-2 h-px w-12 bg-white/25" />
-                <p className="mt-1.5 text-[10px] font-bold text-slate-300">{scoredSections.length} of {assessment.sections.length} dimensions scored</p>
+                <p className="mt-1.5 text-[10px] font-bold text-slate-300">{overallLabel}</p>
               </div>
             </div>
           </div>
@@ -254,9 +258,9 @@ export default function AnnualAssessment() {
             />
           </div>
           <div className="rounded-2xl bg-slate-950 p-5 text-center text-white shadow-lg">
-            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 partial result</p>
-            <p className="mt-2 text-3xl font-black">{completedContribution.toFixed(1)} / {completedWeight}</p>
-            <p className="mt-1 text-xs font-bold text-slate-300">{scoredSections.length} of {assessment.sections.length} dimensions scored</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-300">2026 final score</p>
+            <p className="mt-2 text-4xl font-black">{overallScore} <span className="text-base text-slate-400">/ 100</span></p>
+            <p className="mt-1 text-xs font-bold text-slate-300">{overallLabel}</p>
           </div>
           {assessment.sections.map((section, index) => {
             const Icon = sectionIcons[index] || Sparkles;
