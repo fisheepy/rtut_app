@@ -489,7 +489,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         : [];
       const earliestAcceptanceByUsername = buildEarliestAcceptanceMap(acceptances);
       const registered = eligible.filter(employee => normalize(employee.isActivated) === 'true' || Boolean(resolveAppRegistrationDate(employee, earliestAcceptanceByUsername)));
-      const hrFte = 2.5;
+      const hrFte = 2;
       const employeeBase = eligible.length;
       const gloveboxMembers = 190;
       return res.json({
