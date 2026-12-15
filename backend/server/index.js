@@ -1511,7 +1511,7 @@ app.get('/api/compensation/gross-pay-analysis', requireCompensationSession, asyn
     res.status(500).json({ error: 'Compensation Analysis could not be loaded.' });
   } finally { await client.close(); }
 });
-app.post('/api/compensation/internal-base-pay-report.xlsx', requireCompensationSession, async (req, res) => {
+app.post('/api/compensation/internal-base-pay-report.xlsx', requireExecutiveSession, async (req, res) => {
   try {
     const ExcelJS = require('exceljs');
     const groups = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 100) : [];
