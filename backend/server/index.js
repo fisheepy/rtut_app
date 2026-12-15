@@ -534,6 +534,37 @@ app.get('/employees', cors(), requireAdminSession, async (req, res, next) => {
     }
 });
 
+app.get('/app-registration-summary', cors(), requireAdminSession, async (req, res) => {
+    const summaryClient = new MongoClient(uri, {
+        serverApi: { version: ServerApiVersion.v1, strict: true, deprecationErrors: true },
+    });
+    try {
+        await summaryClient.connect();
+        const db = summaryClient.db(database_name);
+        const employees = await db.collection('employees').find({ 'Account Active': 'Active' }).toArray();
+        const eligible = employees.filter(employee => {
+            const name = `${employee['First Name'] || ''} ${employee['Last Name'] || ''}`.trim().toLowerCase();
+            return name !== 'yang yang' && !name.split(/\s+/).some(part => /^test\d*$/.test(part));
+        });
+        const usernames = eligible.map(employee => employee.username).filter(Boolean);
+        const acceptances = usernames.length
+            ? await db.collection('disclaimer acceptances').find({ accepted: true, username: { $in: usernames } })
+                .collation({ locale: 'en', strength: 2 }).project({ username: 1, timestamp: 1, accepted: 1 }).toArray()
+            : [];
+        const earliestAcceptanceByUsername = buildEarliestAcceptanceMap(acceptances);
+        const registered = eligible.filter(employee => {
+            const activated = String(employee.isActivated ?? '').trim().toLowerCase() === 'true';
+            return activated || Boolean(resolveAppRegistrationDate(employee, earliestAcceptanceByUsername));
+        });
+        return res.json({ eligible: eligible.length, registered: registered.length, rate: eligible.length ? registered.length / eligible.length : 0 });
+    } catch (error) {
+        console.error('Unable to calculate Company App registration summary:', error);
+        return res.status(500).json({ error: 'Company App registration summary could not be calculated.' });
+    } finally {
+        await summaryClient.close().catch(() => {});
+    }
+});
+
 app.get('/notifications', cors(), requireAdminSession, async (req, res, next) => {
     const loginName = req.adminSession;
     try {
