@@ -1591,8 +1591,8 @@ app.post('/api/compensation/internal-base-pay-report.xlsx', requireExecutiveSess
     });
     [positions, detail].forEach(sheet => {
       styleHeader(sheet);
-      ['p10', 'median', 'pay'].forEach(key => { const column = sheet.getColumn(key); if (column) column.numFmt = '$#,##0.00'; });
-      ['bottomShare', 'belowMedianShare'].forEach(key => { const column = sheet.getColumn(key); if (column) column.numFmt = '0.0%'; });
+      ['p10', 'median', 'pay'].forEach(key => { const column = sheet.columns.find(candidate => candidate.key === key); if (column) column.numFmt = '$#,##0.00'; });
+      ['bottomShare', 'belowMedianShare'].forEach(key => { const column = sheet.columns.find(candidate => candidate.key === key); if (column) column.numFmt = '0.0%'; });
     });
     const buffer = await workbook.xlsx.writeBuffer();
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
