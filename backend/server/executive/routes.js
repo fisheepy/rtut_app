@@ -469,7 +469,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         { id: 'talent-readiness', title: 'Talent Readiness', weight: 15, status: 'Final Score', score: 84, scoreLabel: 'Meets Royal Standard', description: 'Evaluates training completion, workforce continuity, management structure, and visible pathways for employees to build capability and advance internally.', dataConfidence: 'Validated System Data & Management Review', criteria: ['Training completion and location consistency', 'Workforce age and critical-role continuity', 'Management structure and span of control', 'Internal development and career pathways'] },
         { id: 'pay-structure', title: 'Pay & Workforce Structure', weight: 20, status: 'Final Score', score: 86, scoreLabel: 'Strong', description: 'Royal’s pay structure is strong overall: Salary and Hourly classifications are generally consistent, same-position base pay is broadly aligned, and external-market review is concentrated on positions below the applicable market low end. The principal development need is clearer career leveling for large technical and operational job populations.', dataConfidence: 'Validated Compensation Analysis & Management Review', criteria: ['FLSA and pay-type consistency', 'Job-family and career architecture', 'Same-position base-pay consistency', 'Positions below external market low end'] },
         { id: 'safety-performance', title: 'Safety Performance', weight: 20, status: 'Final Score', score: SAFETY_PERFORMANCE_2026.score, scoreLabel: SAFETY_PERFORMANCE_2026.scoreLabel, description: 'Measures incident and OSHA-recordable trends, injury concentration, prevention opportunities, cost severity, and workers’ compensation outcomes.', dataConfidence: 'Validated 2026 Safety Records & Management Review', criteria: ['Five-year incident and OSHA-recordable trend', 'Location, cause, and body-part concentration', 'Preventive control opportunities', 'Injury cost and severity', 'Workers’ compensation outcome'] },
-        { id: 'operational-recruitment-efficiency', title: 'Operational Efficiency', weight: 20, status: 'Final Score', score: 90, scoreLabel: 'Strong', description: 'Royal combines efficient recruiting spend, broad employee-platform adoption, a lean 2.0-FTE HR structure, and an integrated HR & Safety system estimated to improve productivity by 30%.', dataConfidence: 'Validated Recruiting, Platform Adoption & Management Review', criteria: ['Recruiting efficiency and conversion', 'Employee platform adoption', 'HR operating leverage', 'HR & Safety system productivity gain'] },
+        { id: 'operational-recruitment-efficiency', title: 'Operational Efficiency', weight: 20, status: 'Final Score', score: 88, scoreLabel: 'Strong', description: 'Royal combines efficient recruiting spend, employee-platform adoption, a lean 2.0-FTE HR structure, and an integrated HR & Safety system estimated to improve productivity by 30%. Wellness Portal adoption remains the clearest registration opportunity.', dataConfidence: 'Validated Recruiting, Platform Adoption & Management Review', criteria: ['Recruiting efficiency and conversion', 'Employee platform adoption', 'HR operating leverage', 'HR & Safety system productivity gain'] },
       ],
     });
   });
@@ -493,12 +493,13 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const employeeBase = eligible.length;
       const gloveboxMembers = 190;
       return res.json({
-        score: 90,
+        score: 88,
         scoreLabel: 'Strong',
         employeeBase,
         companyApp: { registered: registered.length, eligible: employeeBase, rate: employeeBase ? registered.length / employeeBase : 0 },
         glovebox: { registered: gloveboxMembers, eligible: employeeBase, rate: employeeBase ? gloveboxMembers / employeeBase : 0, source: 'Management-provided membership count' },
         adp: { registered: 202, eligible: employeeBase, rate: employeeBase ? 202 / employeeBase : 0, source: 'Management-provided registration count' },
+        wellness: { registered: 129, eligible: employeeBase, rate: employeeBase ? 129 / employeeBase : 0, source: 'Management-provided registration count' },
         hrOperatingLeverage: { hrEmployees: hrFte, employeeBase, hrPer100: employeeBase ? hrFte / employeeBase * 100 : 0, employeesPerHr: employeeBase / hrFte, shrmMedianPer100: 1.98, source: 'Management-confirmed HR FTE' },
         recruitment: { spend: 29385.5, impressions: 465620, clicks: 15660, applyStarts: 2580, applications: 2261, trackedOutcomes: 17, actualHires: 12, withdrawn: 4, declined: 1 },
       });
