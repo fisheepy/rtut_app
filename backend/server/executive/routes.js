@@ -4,6 +4,7 @@ const { MongoClient, ServerApiVersion } = require('mongodb');
 const { SALARY_EMPLOYEES } = require('../compensation/salaryEmployees');
 const { HOURLY_EMPLOYEES } = require('../compensation/hourlyEmployees');
 const { answerWithSmartAi } = require('./smartAi');
+const { INJURY_PRODUCTION_START, easternDateKey, injuryDateKey, injuryReportingDate, isInjuryDataLive, isProductionInjury, isOpenInjury, isOshaRecordable } = require('./injuryReporting');
 const TURNOVER_Q3_2026_EMPLOYEE_BASE = require('./turnoverQ3EmployeeBase.json');
 const { findEmployeeMatches } = require('./employeeMatcher');
 const { ensureNovemberSalaryEmploymentChanges } = require('../hrPlatform/novemberSalaryBackfill');
@@ -43,10 +44,6 @@ const previousMonthKey = monthKey => {
   const [year, month] = clean(monthKey).split('-').map(Number);
   if (!year || !month) return '';
   return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
-};
-const easternDateKey = () => {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-  return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
 };
 
 // Keep every 2026 YTD turnover view on the same effective-date cutoff.
@@ -1332,16 +1329,18 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     try {
       await client.connect();
       const db = client.db(databaseName);
-      const annualSnapshot = draftRequested(req) || !shouldLoadAnnualSnapshot(2026, req.query?.version)
+      const today = easternDateKey();
+      const annualSnapshot = draftRequested(req) || !shouldLoadAnnualSnapshot(2026, req.query?.version, today)
         ? null
         : await loadAnnualSnapshot(db, 2026, req.query?.version);
       const novemberBackfill = await ensureNovemberSalaryEmploymentChanges(db);
       if (novemberBackfill.inserted || novemberBackfill.updated || novemberBackfill.employeesNotFound.length) console.info('November 1 salary Employment Change reconciliation:', novemberBackfill);
-      const trainingDataLive = easternDateKey() >= '2027-01-01';
+      const injuryDataLive = isInjuryDataLive(today);
+      const trainingDataLive = today >= '2027-01-01';
       const [employees, leaves, injuries, changes, newHireRecords, terminationRecords, trainingTopics, trainingRecords, dashboardSettings, partsServiceClassifications] = await Promise.all([
         db.collection('employees').find({}).toArray(),
         db.collection('employee_hr_leave').find({}).toArray(),
-        db.collection('work_injury_cases').find({}).toArray(),
+        injuryDataLive ? db.collection('work_injury_cases').find({}).toArray() : Promise.resolve([]),
         db.collection('employee_hr_employment_change').find({}).toArray(),
         db.collection('employee_hr_platform').find({}).toArray(),
         db.collection('employee_hr_termination').find({}).toArray(),
@@ -1362,7 +1361,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       const activeEmployees = employees.filter(employee => !isExcludedTestEmployee(employee) && !isTerminated(employee) && canonicalTurnoverLocation(employee.Location) !== 'Not Recorded');
       const employeeById = new Map(employees.map(employee => [String(employee._id), employee]));
       const newHireByEmployeeId = new Map(newHireRecords.map(record => [clean(record.employeeId), record]));
-      const currentMonth = easternMonthKey();
+      const currentMonth = today.slice(0, 7);
       const previousMonth = previousMonthKey(currentMonth);
       const previousMonthRecordsHidden = dashboardSettings?.month === currentMonth && dashboardSettings?.hidden === true;
       const currentMonthNewHires = employees
@@ -1587,33 +1586,28 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           };
         })
         .sort((a, b) => (a.caseStatus === b.caseStatus ? a.leaveStartDate.localeCompare(b.leaveStartDate) : a.caseStatus === 'Open' ? -1 : 1) || a.name.localeCompare(b.name));
-      const injuryDataLive = easternDateKey() >= '2027-01-01';
+      const productionInjuries = injuries.filter(isProductionInjury);
       const injuryCaseRow = record => ({
         id: String(record._id),
         name: clean(record.employeeName) || 'Name Not Recorded',
-        injuryDate: dateOnly(record.injuryDateTime),
+        injuryDate: injuryDateKey(record),
         jobTitle: clean(record.jobTitle) || 'Not Recorded',
         department: clean(record.department) || 'Not Recorded',
         location: clean(record.location) || 'Not Recorded',
         workStatus: clean(record.workStatus === 'Other' ? record.otherWorkStatus : record.workStatus) || 'Pending Medical Evaluation',
         oshaRecordable: clean(record.oshaRecordable) || 'No',
-        caseStatus: record.closedAt ? 'Closed' : 'Open',
+        caseStatus: isOpenInjury(record) ? 'Open' : 'Closed',
       });
       const sortInjuryCases = rows => rows.sort((a, b) => (a.caseStatus === b.caseStatus ? a.injuryDate.localeCompare(b.injuryDate) : a.caseStatus === 'Open' ? -1 : 1) || a.name.localeCompare(b.name));
-      const currentInjuryCases = injuryDataLive ? sortInjuryCases(injuries
-        .filter(record => {
-          const injuryDate = dateOnly(record.injuryDateTime);
-          const closedDate = dateOnly(record.closedAt);
-          return !closedDate || injuryDate.slice(0, 7) === currentMonth || closedDate.slice(0, 7) === currentMonth;
-        })
-        .map(injuryCaseRow)) : [];
+      const currentInjuryCases = sortInjuryCases(productionInjuries
+        .filter(record => isOpenInjury(record)
+          || injuryDateKey(record).slice(0, 7) === currentMonth
+          || injuryReportingDate(record.closedAt).slice(0, 7) === currentMonth)
+        .map(injuryCaseRow));
       const injuryYear = currentMonth.slice(0, 4);
-      const annualOshaRecordableCases = injuryDataLive ? sortInjuryCases(injuries
-        .filter(record => {
-          const oshaValue = normalize(record.oshaRecordable);
-          return dateOnly(record.injuryDateTime).startsWith(`${injuryYear}-`) && ['yes', 'true', 'recordable', 'osha recordable'].includes(oshaValue);
-        })
-        .map(injuryCaseRow)) : [];
+      const annualOshaRecordableCases = sortInjuryCases(productionInjuries
+        .filter(record => injuryDateKey(record).startsWith(`${injuryYear}-`) && isOshaRecordable(record))
+        .map(injuryCaseRow));
       const currentTrainingTopics = trainingDataLive
         ? trainingTopics.filter(topic => dateOnly(topic.targetDate).slice(0, 7) === currentMonth)
         : [];
@@ -1687,7 +1681,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         previousMonthEmploymentChanges,
         currentLeaveCases,
         injuryDataLive,
-        injuryLaunchDate: '2027-01-01',
+        injuryLaunchDate: INJURY_PRODUCTION_START,
         currentInjuryCases,
         annualOshaRecordableCases,
         trainingDataLive,
@@ -1723,7 +1717,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         },
         annualAssessmentSnapshot: snapshotMeta(annualSnapshot),
         openLeaveCases: leaves.filter(record => record.active === true).length,
-        openInjuryCases: injuryDataLive ? injuries.filter(record => !record.closedAt).length : 0,
+        openInjuryCases: productionInjuries.filter(isOpenInjury).length,
         unfinishedEmploymentChanges: changes.filter(employmentChangeIncomplete).length,
         smartAiEnabled: Boolean(clean(process.env.OPENAI_API_KEY)),
       });
@@ -1849,12 +1843,12 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         const leaves = await db.collection('employee_hr_leave').find({ active: true }).toArray();
         response = { answer: `There are ${leaves.length} open FMLA / ADA / Medical Leave cases.`, details: [], sources: ['HR Platform medical leave cases'], dataAsOf: new Date() };
       } else if (/injury|osha/.test(q) && !contextualEmployeeMatches.length) {
-        if (easternDateKey() < '2027-01-01') {
+        if (!isInjuryDataLive()) {
           response = { answer: 'The Work-Related Injury platform officially begins January 1, 2027. Any records dated before 2027 are testing data and are excluded from official reporting.', details: [], sources: ['Work-Related Injury platform launch policy'], dataAsOf: new Date() };
         } else {
           const injuries = await db.collection('work_injury_cases').find({ closedAt: { $in: [null, ''] } }).toArray();
-          const productionInjuries = injuries.filter(record => dateOnly(record.injuryDateTime || record.injuryDate || record.createdAt) >= '2027-01-01');
-          const osha = productionInjuries.filter(record => /^yes$/i.test(clean(record.oshaRecordable))).length;
+          const productionInjuries = injuries.filter(record => isProductionInjury(record) && isOpenInjury(record));
+          const osha = productionInjuries.filter(isOshaRecordable).length;
           response = { answer: `There are ${productionInjuries.length} official open injury cases, including ${osha} marked OSHA recordable.`, details: [], sources: ['Work-Related Injury platform'], dataAsOf: new Date() };
         }
       } else if (/training/.test(q) && !contextualEmployeeMatches.length && easternDateKey() < '2027-01-01') {

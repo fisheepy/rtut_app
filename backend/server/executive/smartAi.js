@@ -4,6 +4,7 @@ const employeeName = employee => [clean(employee['First Name']), clean(employee[
 const CONFIRMED_PRE_EMPLOYMENT_CANCELLATIONS = new Set(['robert brooks', 'robert brooke']);
 const isTerminated = employee => /^(terminated|inactive)$/i.test(clean(employee['Position Status'])) || Boolean(clean(employee['Termination Date']));
 const { findEmployeeMatches } = require('./employeeMatcher');
+const { INJURY_PRODUCTION_START: TRAINING_INJURY_PRODUCTION_START, easternDateKey, injuryDateKey, injuryReportingDate, isInjuryDataLive, isProductionInjury, isOpenInjury, isOshaRecordable } = require('./injuryReporting');
 const dateOnly = value => {
   if (!value) return '';
   if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 10);
@@ -15,11 +16,7 @@ const dateOnly = value => {
 };
 const employeeHireDate = employee => dateOnly(employee?.['Hire Date'] || employee?.['First Day']);
 const EXECUTIVE_PLATFORM_HISTORY_START = '2026-10-01';
-const TRAINING_INJURY_PRODUCTION_START = '2027-01-01';
-const easternDateKey = () => {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-  return `${parts.find(part => part.type === 'year')?.value}-${parts.find(part => part.type === 'month')?.value}-${parts.find(part => part.type === 'day')?.value}`;
-};
+
 const EXCLUDED_TEST_EMPLOYEES = new Set(['yang yang', 'test1030 test1030']);
 const isExcludedTestEmployee = employee => EXCLUDED_TEST_EMPLOYEES.has(normalize(employeeName(employee)));
 const isPreEmploymentCancellation = employee => {
@@ -354,12 +351,12 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
       const result = {};
       if (['leave', 'all'].includes(args.category)) result.openLeaveCases = await db.collection('employee_hr_leave').countDocuments({ active: true });
       if (['injury', 'all'].includes(args.category)) {
-        if (currentDate < TRAINING_INJURY_PRODUCTION_START) {
+        if (!isInjuryDataLive(currentDate)) {
           result.injury = { officialDataAvailable: false, productionStartDate: TRAINING_INJURY_PRODUCTION_START, status: 'Pre-2027 Injury records are testing only and are excluded from official reporting.' };
         } else {
-          const injuries = await db.collection('work_injury_cases').find({ closedAt: { $in: [null, ''] } }, { projection: { oshaRecordable: 1, injuryDateTime: 1, injuryDate: 1, createdAt: 1 } }).toArray();
-          const productionInjuries = injuries.filter(record => dateOnly(record.injuryDateTime || record.injuryDate || record.createdAt) >= TRAINING_INJURY_PRODUCTION_START);
-          result.injury = { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START, openCases: productionInjuries.length, oshaRecordable: productionInjuries.filter(record => /^yes$/i.test(clean(record.oshaRecordable))).length };
+          const injuries = await db.collection('work_injury_cases').find({ closedAt: { $in: [null, ''] } }, { projection: { oshaRecordable: 1, injuryDateTime: 1, injuryDate: 1, createdAt: 1, closedAt: 1 } }).toArray();
+          const productionInjuries = injuries.filter(record => isProductionInjury(record) && isOpenInjury(record));
+          result.injury = { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START, openCases: productionInjuries.length, oshaRecordable: productionInjuries.filter(isOshaRecordable).length };
         }
       }
       if (['training', 'all'].includes(args.category)) {
@@ -500,23 +497,19 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
       const monthEnd = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
       const validEmployees = employees.filter(employee => !isExcludedTestEmployee(employee) && !isPreEmploymentCancellation(employee));
       const employeeById = new Map(validEmployees.map(employee => [String(employee._id), employee]));
+      const injuryDataOfficial = isInjuryDataLive(currentDate) && isInjuryDataLive(monthStart);
       const [changes, leaves, injuries] = await Promise.all([
         db.collection('employee_hr_employment_change').find({}).toArray(),
         db.collection('employee_hr_leave').find({}).toArray(),
-        db.collection('work_injury_cases').find({}).toArray(),
+        injuryDataOfficial ? db.collection('work_injury_cases').find({}).toArray() : Promise.resolve([]),
       ]);
       const overlaps = (start, end) => Boolean(start && start <= monthEnd && (!end || end >= monthStart));
       const newHires = validEmployees.filter(employee => employeeHireDate(employee).slice(0, 7) === month);
       const terminations = validEmployees.filter(employee => dateOnly(employee['Termination Date']).slice(0, 7) === month);
       const monthlyChanges = changes.filter(record => dateOnly(record.effectiveDate).slice(0, 7) === month);
       const monthlyLeaves = leaves.filter(record => overlaps(dateOnly(record.leaveStartedAt || record.createdAt), dateOnly(record.actualReturnDate || record.returnedAt || record.closedAt)));
-      const injuryDataOfficial = month >= '2027-01';
-      const monthlyInjuries = injuryDataOfficial
-        ? injuries.filter(record => {
-          const injuryDate = dateOnly(record.injuryDateTime || record.injuryDate || record.createdAt);
-          return injuryDate >= TRAINING_INJURY_PRODUCTION_START && overlaps(injuryDate, dateOnly(record.closedAt));
-        })
-        : [];
+      const monthlyInjuries = injuries.filter(record => isProductionInjury(record)
+        && overlaps(injuryDateKey(record), injuryReportingDate(record.closedAt)));
       const headcountEmployees = validEmployees.filter(employee => !isTerminated(employee));
       const headcountByLocation = headcountEmployees.reduce((groups, employee) => { const location = clean(employee.Location) || 'Not Recorded'; groups[location] = (groups[location] || 0) + 1; return groups; }, {});
       const named = employee => employeeName(employee) || 'Name not recorded';
@@ -527,7 +520,7 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
         employmentChanges: { count: monthlyChanges.length, records: monthlyChanges.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), effectiveDate: dateOnly(record.effectiveDate), reason: clean(record.reason) || 'Not recorded' })) },
         leaveCases: { count: monthlyLeaves.length, records: monthlyLeaves.map(record => ({ employeeName: named(employeeById.get(clean(record.employeeId)) || {}) || clean(record.employeeName), startDate: dateOnly(record.leaveStartedAt || record.createdAt), returnToWorkDate: dateOnly(record.actualReturnDate || record.returnedAt), status: record.active === false || record.actualReturnDate || record.returnedAt ? 'Closed' : 'Open' })) },
         injuryCases: injuryDataOfficial
-          ? { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START, count: monthlyInjuries.length, records: monthlyInjuries.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), injuryDate: dateOnly(record.injuryDateTime || record.injuryDate || record.createdAt), status: record.closedAt ? 'Closed' : 'Open', oshaRecordable: clean(record.oshaRecordable) || 'Not recorded' })) }
+          ? { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START, count: monthlyInjuries.length, records: monthlyInjuries.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), injuryDate: injuryDateKey(record), status: isOpenInjury(record) ? 'Open' : 'Closed', oshaRecordable: clean(record.oshaRecordable) || 'Not recorded' })) }
           : { officialDataAvailable: false, productionStartDate: TRAINING_INJURY_PRODUCTION_START, count: 0, records: [], status: 'Pre-2027 Injury records are testing only and are excluded from official reporting.' },
         training: month >= '2027-01'
           ? { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START }
