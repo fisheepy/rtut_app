@@ -4,7 +4,11 @@ const { MongoClient, ServerApiVersion } = require('mongodb');
 const { SALARY_EMPLOYEES } = require('../compensation/salaryEmployees');
 const { HOURLY_EMPLOYEES } = require('../compensation/hourlyEmployees');
 const { answerWithSmartAi } = require('./smartAi');
-const { INJURY_PRODUCTION_START, easternDateKey, injuryDateKey, injuryReportingDate, isInjuryDataLive, isProductionInjury, isOpenInjury, isOshaRecordable } = require('./injuryReporting');
+const {
+  INJURY_PRODUCTION_START, annualOshaInjuries, easternDateKey, injuryDataReviewRecords,
+  injuryDateKey, isInjuryDataLive, isOpenInjury, isOshaRecordable,
+  monthlyInjuries, openInjuries,
+} = require('./injuryReporting');
 const TURNOVER_Q3_2026_EMPLOYEE_BASE = require('./turnoverQ3EmployeeBase.json');
 const { findEmployeeMatches } = require('./employeeMatcher');
 const { ensureNovemberSalaryEmploymentChanges } = require('../hrPlatform/novemberSalaryBackfill');
@@ -1586,7 +1590,6 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           };
         })
         .sort((a, b) => (a.caseStatus === b.caseStatus ? a.leaveStartDate.localeCompare(b.leaveStartDate) : a.caseStatus === 'Open' ? -1 : 1) || a.name.localeCompare(b.name));
-      const productionInjuries = injuries.filter(isProductionInjury);
       const injuryCaseRow = record => ({
         id: String(record._id),
         name: clean(record.employeeName) || 'Name Not Recorded',
@@ -1599,15 +1602,10 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         caseStatus: isOpenInjury(record) ? 'Open' : 'Closed',
       });
       const sortInjuryCases = rows => rows.sort((a, b) => (a.caseStatus === b.caseStatus ? a.injuryDate.localeCompare(b.injuryDate) : a.caseStatus === 'Open' ? -1 : 1) || a.name.localeCompare(b.name));
-      const currentInjuryCases = sortInjuryCases(productionInjuries
-        .filter(record => isOpenInjury(record)
-          || injuryDateKey(record).slice(0, 7) === currentMonth
-          || injuryReportingDate(record.closedAt).slice(0, 7) === currentMonth)
-        .map(injuryCaseRow));
+      const currentInjuryCases = sortInjuryCases(monthlyInjuries(injuries, currentMonth, today).map(injuryCaseRow));
       const injuryYear = currentMonth.slice(0, 4);
-      const annualOshaRecordableCases = sortInjuryCases(productionInjuries
-        .filter(record => injuryDateKey(record).startsWith(`${injuryYear}-`) && isOshaRecordable(record))
-        .map(injuryCaseRow));
+      const annualOshaRecordableCases = sortInjuryCases(annualOshaInjuries(injuries, injuryYear, today).map(injuryCaseRow));
+      const injuryDataReviewCases = injuryDataReviewRecords(injuries, today).map(injuryCaseRow);
       const currentTrainingTopics = trainingDataLive
         ? trainingTopics.filter(topic => dateOnly(topic.targetDate).slice(0, 7) === currentMonth)
         : [];
@@ -1684,6 +1682,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         injuryLaunchDate: INJURY_PRODUCTION_START,
         currentInjuryCases,
         annualOshaRecordableCases,
+        injuryDataReviewCases,
         trainingDataLive,
         trainingLaunchDate: '2027-01-01',
         trainingOverview: {
@@ -1717,7 +1716,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         },
         annualAssessmentSnapshot: snapshotMeta(annualSnapshot),
         openLeaveCases: leaves.filter(record => record.active === true).length,
-        openInjuryCases: productionInjuries.filter(isOpenInjury).length,
+        openInjuryCases: openInjuries(injuries, today).length,
         unfinishedEmploymentChanges: changes.filter(employmentChangeIncomplete).length,
         smartAiEnabled: Boolean(clean(process.env.OPENAI_API_KEY)),
       });
@@ -1846,10 +1845,18 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         if (!isInjuryDataLive()) {
           response = { answer: 'The Work-Related Injury platform officially begins January 1, 2027. Any records dated before 2027 are testing data and are excluded from official reporting.', details: [], sources: ['Work-Related Injury platform launch policy'], dataAsOf: new Date() };
         } else {
-          const injuries = await db.collection('work_injury_cases').find({ closedAt: { $in: [null, ''] } }).toArray();
-          const productionInjuries = injuries.filter(record => isProductionInjury(record) && isOpenInjury(record));
-          const osha = productionInjuries.filter(isOshaRecordable).length;
-          response = { answer: `There are ${productionInjuries.length} official open injury cases, including ${osha} marked OSHA recordable.`, details: [], sources: ['Work-Related Injury platform'], dataAsOf: new Date() };
+          const today = easternDateKey();
+          const injuries = await db.collection('work_injury_cases').find({}).toArray();
+          const requestedYear = q.match(/\b(20\d{2})\b/)?.[1];
+          const asksAnnualOsha = Boolean(requestedYear) && /osha|recordable|annual|year/.test(q) && !/open/.test(q);
+          if (asksAnnualOsha) {
+            const annualCases = annualOshaInjuries(injuries, requestedYear, today);
+            response = { answer: `There are ${annualCases.length} official OSHA-recordable cases for ${requestedYear} through ${today}.`, details: [], sources: ['Work-Related Injury platform'], dataAsOf: new Date() };
+          } else {
+            const openCases = openInjuries(injuries, today);
+            const osha = openCases.filter(isOshaRecordable).length;
+            response = { answer: `There are ${openCases.length} official open injury cases, including ${osha} marked OSHA recordable.`, details: [], sources: ['Work-Related Injury platform'], dataAsOf: new Date() };
+          }
         }
       } else if (/training/.test(q) && !contextualEmployeeMatches.length && easternDateKey() < '2027-01-01') {
         response = { answer: 'The Training platform officially begins January 1, 2027. Any records dated before 2027 are testing data and are excluded from official reporting.', details: [], sources: ['Training platform launch policy'], dataAsOf: new Date() };

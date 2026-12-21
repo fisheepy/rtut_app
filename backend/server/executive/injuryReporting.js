@@ -30,11 +30,81 @@ function injuryReportingDate(value) {
 // Preserve Smart AI's legacy field precedence. If a populated injury date is
 // invalid, fail closed rather than replacing it with a later creation date.
 const injuryDateKey = record => injuryReportingDate(record.injuryDateTime || record.injuryDate || record.createdAt);
+const injuryCreatedDateKey = record => {
+  const createdAt = injuryReportingDate(record?.createdAt);
+  if (createdAt) return createdAt;
+  try {
+    return injuryReportingDate(record?._id?.getTimestamp?.());
+  } catch {
+    return '';
+  }
+};
 const isInjuryDataLive = (dateKey = easternDateKey()) => dateKey >= INJURY_PRODUCTION_START;
-const isProductionInjury = record => injuryDateKey(record) >= INJURY_PRODUCTION_START;
+const isProductionInjury = (record, asOfDate = easternDateKey()) => {
+  const injuryDate = injuryDateKey(record);
+  const createdDate = injuryCreatedDateKey(record);
+  return Boolean(
+    injuryDate
+    && createdDate
+    && injuryDate >= INJURY_PRODUCTION_START
+    && createdDate >= INJURY_PRODUCTION_START
+    && injuryDate <= asOfDate
+    && createdDate <= asOfDate
+  );
+};
 const isOpenInjury = record => record.closedAt == null || record.closedAt === '';
+const hasInvalidClosureDate = record => !isOpenInjury(record) && !injuryReportingDate(record.closedAt);
 const isOshaRecordable = record => ['yes', 'true', 'recordable', 'osha recordable'].includes(
   String(record.oshaRecordable ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(),
 );
 
-module.exports = { INJURY_PRODUCTION_START, easternDateKey, injuryDateKey, injuryReportingDate, isInjuryDataLive, isProductionInjury, isOpenInjury, isOshaRecordable };
+const officialInjuries = (records, asOfDate = easternDateKey()) => records.filter(record => isProductionInjury(record, asOfDate));
+const openInjuries = (records, asOfDate = easternDateKey()) => officialInjuries(records, asOfDate)
+  .filter(record => isOpenInjury(record));
+const monthlyInjuries = (records, month, asOfDate = easternDateKey()) => {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || month > asOfDate.slice(0, 7)) return [];
+  const monthStart = `${month}-01`;
+  const [year, monthNumber] = month.split('-').map(Number);
+  const calendarMonthEnd = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
+  const monthEnd = calendarMonthEnd < asOfDate ? calendarMonthEnd : asOfDate;
+  return officialInjuries(records, asOfDate).filter(record => {
+    if (hasInvalidClosureDate(record)) return false;
+    const injuryDate = injuryDateKey(record);
+    const closedDate = injuryReportingDate(record.closedAt);
+    return injuryDate <= monthEnd && (!closedDate || closedDate >= monthStart);
+  });
+};
+const annualOshaInjuries = (records, year, asOfDate = easternDateKey()) => {
+  const yearText = String(year || '');
+  if (!/^\d{4}$/.test(yearText) || yearText > asOfDate.slice(0, 4)) return [];
+  return officialInjuries(records, asOfDate)
+    .filter(record => injuryDateKey(record).startsWith(`${yearText}-`) && isOshaRecordable(record));
+};
+const injuryDataReviewRecords = (records, asOfDate = easternDateKey()) => records.filter(record => {
+  const injuryDate = injuryDateKey(record);
+  const createdDate = injuryCreatedDateKey(record);
+  const potentiallyOfficial = createdDate >= INJURY_PRODUCTION_START || injuryDate >= INJURY_PRODUCTION_START;
+  return potentiallyOfficial && (hasInvalidClosureDate(record)
+    || !injuryDate
+    || !createdDate
+    || injuryDate > asOfDate
+    || createdDate > asOfDate);
+});
+
+module.exports = {
+  INJURY_PRODUCTION_START,
+  annualOshaInjuries,
+  easternDateKey,
+  hasInvalidClosureDate,
+  injuryCreatedDateKey,
+  injuryDataReviewRecords,
+  injuryDateKey,
+  injuryReportingDate,
+  isInjuryDataLive,
+  isOpenInjury,
+  isOshaRecordable,
+  isProductionInjury,
+  monthlyInjuries,
+  officialInjuries,
+  openInjuries,
+};

@@ -6,6 +6,7 @@ const { MongoClient, ObjectId, ServerApiVersion } = require('mongodb');
 const { isAllowedFolderUrl } = require('../training/folderLink');
 const { clean, commentAudit, DEFAULT_FILE_TRACKER_FIELDS, employeeView, terminationEmployeeView, fileTrackerComplete, fourMonthReviewDate, payrollChangeRequestChanged, sanitizeFileTracker, sanitizeTrackerCatalogField, validDate } = require('./data');
 const { findExistingEmployeeFolderUrl, saveCurrentEmployeeFolderUrl } = require('./folderInheritance');
+const { easternDateKey, injuryDataReviewRecords, injuryDateKey, isOpenInjury, monthlyInjuries } = require('../executive/injuryReporting');
 
 function createHrPlatformRouter({ uri, databaseName, requireHrToolsSession }) {
   const router = express.Router();
@@ -290,7 +291,30 @@ function createHrPlatformRouter({ uri, databaseName, requireHrToolsSession }) {
         if (dataReview) details.push(dataReview);
         return { employee: employeeName(employee), date: reportDate(startDate), location: clean(employee.Location), department: clean(employee['Home Department']), jobTitle: clean(employee['Job Title']), status, detail: details.join(' | ') };
       });
-      const injuries = injuryRecords.filter(record => !record.closedAt || inPeriod(record.injuryDateTime)).map(record => ({ employee: clean(record.employeeName), date: reportDate(record.injuryDateTime), location: clean(record.location), department: clean(record.department), jobTitle: clean(record.jobTitle), status: record.closedAt ? 'Closed' : inPeriod(record.injuryDateTime) ? 'Open - Started This Month' : 'Open - Ongoing from Prior Month', detail: clean(record.injuryDescription) }));
+      const reportAsOf = period.to < easternDateKey() ? period.to : easternDateKey();
+      const injuries = monthlyInjuries(injuryRecords, period.month, reportAsOf).map(record => ({
+        employee: clean(record.employeeName),
+        date: injuryDateKey(record),
+        location: clean(record.location),
+        department: clean(record.department),
+        jobTitle: clean(record.jobTitle),
+        status: isOpenInjury(record) ? (inPeriod(injuryDateKey(record)) ? 'Open - Started This Month' : 'Open - Ongoing from Prior Month') : 'Closed',
+        detail: clean(record.injuryDescription),
+      }));
+      const injuryReviewRecords = period.month >= '2027-01' && period.month <= easternDateKey().slice(0, 7)
+        ? injuryDataReviewRecords(injuryRecords, reportAsOf)
+        : [];
+      injuryReviewRecords.forEach(record => {
+        injuries.push({
+          employee: clean(record.employeeName),
+          date: injuryDateKey(record) || 'Not Recorded',
+          location: clean(record.location),
+          department: clean(record.department),
+          jobTitle: clean(record.jobTitle),
+          status: 'Data Review Needed',
+          detail: 'Verify the Injury Date, record creation date, and closure date before this case is included in official reporting.',
+        });
+      });
 
       const workbook = new ExcelJS.Workbook();
       workbook.creator = 'Royal Truck & Utility Trailer HR Platform';

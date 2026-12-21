@@ -4,7 +4,11 @@ const employeeName = employee => [clean(employee['First Name']), clean(employee[
 const CONFIRMED_PRE_EMPLOYMENT_CANCELLATIONS = new Set(['robert brooks', 'robert brooke']);
 const isTerminated = employee => /^(terminated|inactive)$/i.test(clean(employee['Position Status'])) || Boolean(clean(employee['Termination Date']));
 const { findEmployeeMatches } = require('./employeeMatcher');
-const { INJURY_PRODUCTION_START: TRAINING_INJURY_PRODUCTION_START, easternDateKey, injuryDateKey, injuryReportingDate, isInjuryDataLive, isProductionInjury, isOpenInjury, isOshaRecordable } = require('./injuryReporting');
+const {
+  INJURY_PRODUCTION_START: TRAINING_INJURY_PRODUCTION_START,
+  annualOshaInjuries, easternDateKey, hasInvalidClosureDate, injuryDateKey, isInjuryDataLive,
+  isOpenInjury, isOshaRecordable, monthlyInjuries, openInjuries,
+} = require('./injuryReporting');
 const dateOnly = value => {
   if (!value) return '';
   if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString().slice(0, 10);
@@ -114,6 +118,17 @@ const EXECUTIVE_TOOLS = [
       type: 'object', additionalProperties: false,
       properties: { month: { type: 'string', pattern: '^\\d{4}-(0[1-9]|1[0-2])$' } },
       required: ['month'],
+    },
+  },
+  {
+    type: 'function',
+    name: 'get_annual_injury_summary',
+    description: 'Get the official annual OSHA-recordable Injury count for a calendar year. Injury production data begins January 1, 2027. The result includes all official OSHA-recordable cases occurring in the year through the reporting date, whether open or closed.',
+    strict: true,
+    parameters: {
+      type: 'object', additionalProperties: false,
+      properties: { year: { type: 'integer', minimum: 2027, maximum: 2100 } },
+      required: ['year'],
     },
   },
   {
@@ -354,8 +369,8 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
         if (!isInjuryDataLive(currentDate)) {
           result.injury = { officialDataAvailable: false, productionStartDate: TRAINING_INJURY_PRODUCTION_START, status: 'Pre-2027 Injury records are testing only and are excluded from official reporting.' };
         } else {
-          const injuries = await db.collection('work_injury_cases').find({ closedAt: { $in: [null, ''] } }, { projection: { oshaRecordable: 1, injuryDateTime: 1, injuryDate: 1, createdAt: 1, closedAt: 1 } }).toArray();
-          const productionInjuries = injuries.filter(record => isProductionInjury(record) && isOpenInjury(record));
+          const injuries = await db.collection('work_injury_cases').find({}).toArray();
+          const productionInjuries = openInjuries(injuries, currentDate);
           result.injury = { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START, openCases: productionInjuries.length, oshaRecordable: productionInjuries.filter(isOshaRecordable).length };
         }
       }
@@ -493,6 +508,14 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
         };
       }
       const monthStart = `${month}-01`;
+      if (month > currentDate.slice(0, 7)) {
+        return {
+          month,
+          officialDataAvailable: false,
+          platformHistoryStartDate: EXECUTIVE_PLATFORM_HISTORY_START,
+          status: 'This month is in the future. Verified actual HR and Safety activity is not yet available.',
+        };
+      }
       const [year, monthNumber] = month.split('-').map(Number);
       const monthEnd = new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10);
       const validEmployees = employees.filter(employee => !isExcludedTestEmployee(employee) && !isPreEmploymentCancellation(employee));
@@ -508,8 +531,7 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
       const terminations = validEmployees.filter(employee => dateOnly(employee['Termination Date']).slice(0, 7) === month);
       const monthlyChanges = changes.filter(record => dateOnly(record.effectiveDate).slice(0, 7) === month);
       const monthlyLeaves = leaves.filter(record => overlaps(dateOnly(record.leaveStartedAt || record.createdAt), dateOnly(record.actualReturnDate || record.returnedAt || record.closedAt)));
-      const monthlyInjuries = injuries.filter(record => isProductionInjury(record)
-        && overlaps(injuryDateKey(record), injuryReportingDate(record.closedAt)));
+      const officialMonthlyInjuries = monthlyInjuries(injuries, month, currentDate);
       const headcountEmployees = validEmployees.filter(employee => !isTerminated(employee));
       const headcountByLocation = headcountEmployees.reduce((groups, employee) => { const location = clean(employee.Location) || 'Not Recorded'; groups[location] = (groups[location] || 0) + 1; return groups; }, {});
       const named = employee => employeeName(employee) || 'Name not recorded';
@@ -520,11 +542,36 @@ function createToolResolver({ db, employees, compensationRecord, employmentChang
         employmentChanges: { count: monthlyChanges.length, records: monthlyChanges.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), effectiveDate: dateOnly(record.effectiveDate), reason: clean(record.reason) || 'Not recorded' })) },
         leaveCases: { count: monthlyLeaves.length, records: monthlyLeaves.map(record => ({ employeeName: named(employeeById.get(clean(record.employeeId)) || {}) || clean(record.employeeName), startDate: dateOnly(record.leaveStartedAt || record.createdAt), returnToWorkDate: dateOnly(record.actualReturnDate || record.returnedAt), status: record.active === false || record.actualReturnDate || record.returnedAt ? 'Closed' : 'Open' })) },
         injuryCases: injuryDataOfficial
-          ? { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START, count: monthlyInjuries.length, records: monthlyInjuries.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), injuryDate: injuryDateKey(record), status: isOpenInjury(record) ? 'Open' : 'Closed', oshaRecordable: clean(record.oshaRecordable) || 'Not recorded' })) }
+          ? { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START, count: officialMonthlyInjuries.length, records: officialMonthlyInjuries.map(record => ({ employeeName: clean(record.employeeName) || named(employeeById.get(clean(record.employeeId)) || {}), injuryDate: injuryDateKey(record), status: isOpenInjury(record) ? 'Open' : 'Closed', oshaRecordable: clean(record.oshaRecordable) || 'Not recorded' })) }
           : { officialDataAvailable: false, productionStartDate: TRAINING_INJURY_PRODUCTION_START, count: 0, records: [], status: 'Pre-2027 Injury records are testing only and are excluded from official reporting.' },
         training: month >= '2027-01'
           ? { officialDataAvailable: true, productionStartDate: TRAINING_INJURY_PRODUCTION_START }
           : { officialDataAvailable: false, productionStartDate: TRAINING_INJURY_PRODUCTION_START, status: 'Pre-2027 Training records are testing only and are excluded from official reporting.' },
+      };
+    }
+    if (name === 'get_annual_injury_summary') {
+      const year = Number(args.year);
+      if (!Number.isInteger(year) || year < 2027 || String(year) > currentDate.slice(0, 4)) {
+        return {
+          year,
+          officialDataAvailable: false,
+          productionStartDate: TRAINING_INJURY_PRODUCTION_START,
+          status: year < 2027
+            ? 'Pre-2027 Injury records are testing only and are excluded from official reporting.'
+            : 'This reporting year is in the future. Verified actual Injury activity is not yet available.',
+        };
+      }
+      const injuries = await db.collection('work_injury_cases').find({}).toArray();
+      const cases = annualOshaInjuries(injuries, year, currentDate);
+      return {
+        year,
+        officialDataAvailable: true,
+        productionStartDate: TRAINING_INJURY_PRODUCTION_START,
+        asOfDate: currentDate,
+        oshaRecordableCases: cases.length,
+        openCases: cases.filter(isOpenInjury).length,
+        closedCases: cases.filter(record => !isOpenInjury(record) && !hasInvalidClosureDate(record)).length,
+        dataReviewCases: cases.filter(hasInvalidClosureDate).length,
       };
     }
     if (name === 'get_employee_profile') {
@@ -564,7 +611,7 @@ async function answerWithSmartAi({ question, db, employees, compensationRecord, 
   const apiKey = clean(process.env.OPENAI_API_KEY);
   if (!apiKey) return null;
   const model = clean(process.env.OPENAI_EXECUTIVE_MODEL || process.env.OPENAI_MODEL) || 'gpt-6.1-sol';
-  const instructions = 'You are Royal Executive Intelligence, a concise read-only business data assistant. Always use exactly one provided tool before answering. Never guess, calculate missing pay history, expose personal contact information, or provide medical details. Treat tool results as the only source of truth. The platform began official use October 1, 2026. Do not answer historical HR workflow or monthly activity questions for dates before October 2026; state that verified platform history is unavailable. All Employment Change records processed through the HR Platform on or after October 1, 2026 are available: use search_employment_changes for company-wide, date-range, status, or change-type questions, and get_employee_employment_change_history for one employee\'s full history. Current-state roster, headcount, and current-pay questions remain available. Training and Work-Related Injury officially launch January 1, 2027. Never present Training or Injury records dated before 2027 as official company activity; clearly label them as testing data and exclude them from official counts.';
+  const instructions = 'You are Royal Executive Intelligence, a concise read-only business data assistant. Always use exactly one provided tool before answering. Never guess, calculate missing pay history, expose personal contact information, or provide medical details. Treat tool results as the only source of truth. The platform began official use October 1, 2026. Do not answer historical HR workflow or monthly activity questions for dates before October 2026; state that verified platform history is unavailable. All Employment Change records processed through the HR Platform on or after October 1, 2026 are available: use search_employment_changes for company-wide, date-range, status, or change-type questions, and get_employee_employment_change_history for one employee\'s full history. Current-state roster, headcount, and current-pay questions remain available. Training and Work-Related Injury officially launch January 1, 2027. Never present Training or Injury records dated before 2027 as official company activity; clearly label them as testing data and exclude them from official counts. Use get_annual_injury_summary for annual OSHA-recordable questions; do not answer an annual question with the open-case count.';
   const first = await callResponsesApi({ model, instructions, input: question, tools: EXECUTIVE_TOOLS, tool_choice: 'required', parallel_tool_calls: false, store: false }, apiKey);
   const calls = (first.output || []).filter(item => item.type === 'function_call');
   if (!calls.length) throw new Error('Smart AI did not select a read-only data tool.');
@@ -577,7 +624,7 @@ async function answerWithSmartAi({ question, db, employees, compensationRecord, 
   }
   const final = await callResponsesApi({
     model, store: false,
-    instructions: 'Answer the executive question only from the verified Royal tool results supplied below. Be concise and direct. If clarification is needed, ask one precise question. Do not infer missing facts. Do not mention internal tool names. Verified platform history begins October 1, 2026; for earlier historical workflow or monthly activity questions, say the data is unavailable. Employment Change records processed through the HR Platform from October 1, 2026 onward are official and may be summarized with their recorded changes, reasons/notes, requested work, follow-up, file-tracker status, task status, and audit details. Current-state roster, headcount, and current-pay questions remain available. Training and Injury officially launch January 1, 2027; pre-2027 records are testing only and must never be stated as official activity or included in official counts. Return plain text, using short bullets only when useful.',
+    instructions: 'Answer the executive question only from the verified Royal tool results supplied below. Be concise and direct. If clarification is needed, ask one precise question. Do not infer missing facts. Do not mention internal tool names. Verified platform history begins October 1, 2026; for earlier historical workflow or monthly activity questions, say the data is unavailable. Employment Change records processed through the HR Platform from October 1, 2026 onward are official and may be summarized with their recorded changes, reasons/notes, requested work, follow-up, file-tracker status, task status, and audit details. Current-state roster, headcount, and current-pay questions remain available. Training and Injury officially launch January 1, 2027; pre-2027 records are testing only and must never be stated as official activity or included in official counts. Annual OSHA-recordable totals include official cases occurring in that year whether open or closed; never substitute the open-case count. Return plain text, using short bullets only when useful.',
     input: `Executive question:\n${question}\n\nVerified Royal data:\n${JSON.stringify(toolResults)}`,
   }, apiKey);
   const answer = extractOutputText(final);

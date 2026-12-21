@@ -272,8 +272,8 @@ test('treats pre-2027 Training and Injury data as testing in the read-only assis
 
 test('excludes pre-2027 Injury test cases after the production launch', async () => {
   const records = [
-    { injuryDateTime: '2026-12-15', closedAt: null, oshaRecordable: 'Yes' },
-    { injuryDateTime: '2027-01-05', closedAt: null, oshaRecordable: 'No' },
+    { injuryDateTime: '2026-12-15', createdAt: '2026-12-15', closedAt: null, oshaRecordable: 'Yes' },
+    { injuryDateTime: '2027-01-05', createdAt: '2027-01-05', closedAt: null, oshaRecordable: 'No' },
   ];
   const resolve = createToolResolver({
     db: { collection: () => ({ find: () => ({ toArray: async () => records }) }) },
@@ -294,12 +294,15 @@ const rolloverInjuries = [
   { _id: 'test-closed-in-january', injuryDateTime: '2026-12-30T09:00', closedAt: '2027-01-02T15:00:00Z', oshaRecordable: 'Yes' },
   { _id: 'test-legacy-date', injuryDate: '2026-12-31', closedAt: null, oshaRecordable: 'Yes' },
   { _id: 'test-utc-created', createdAt: new Date('2027-01-01T04:59:59.999Z'), closedAt: null, oshaRecordable: 'Yes' },
+  { _id: 'prelaunch-created-future-injury', injuryDateTime: '2027-01-01T09:00', createdAt: '2026-12-29T09:00', closedAt: null, oshaRecordable: 'Yes' },
   { _id: 'undated', closedAt: null, oshaRecordable: 'Yes' },
   { _id: 'invalid-date', injuryDateTime: '2027-02-31T09:00', createdAt: '2027-01-02', closedAt: null, oshaRecordable: 'Yes' },
-  { _id: 'launch-open', injuryDateTime: '2027-01-01T00:00', closedAt: null, oshaRecordable: 'Recordable' },
-  { _id: 'january-closed', injuryDateTime: '2027-01-01T09:00', closedAt: '2027-01-02T15:00:00Z', oshaRecordable: 'Yes' },
-  { _id: 'legacy-production', injuryDate: '2027-01-01', closedAt: '', oshaRecordable: 'No' },
+  { _id: 'launch-open', injuryDateTime: '2027-01-01T00:00', createdAt: '2027-01-01T00:30', closedAt: null, oshaRecordable: 'Recordable' },
+  { _id: 'january-closed', injuryDateTime: '2027-01-01T09:00', createdAt: '2027-01-01T10:00', closedAt: '2027-01-02T15:00:00Z', oshaRecordable: 'Yes' },
+  { _id: 'missing-created-date', injuryDate: '2027-01-01', closedAt: '', oshaRecordable: 'No' },
   { _id: 'created-at-production', createdAt: new Date('2027-01-01T05:00:00Z'), oshaRecordable: 'No' },
+  { _id: 'future-injury', injuryDateTime: '2027-02-01T09:00', createdAt: '2027-01-02T09:00', closedAt: null, oshaRecordable: 'Yes' },
+  { _id: 'invalid-closure', injuryDateTime: '2027-01-03T09:00', createdAt: '2027-01-03T10:00', closedAt: 'invalid', oshaRecordable: 'Yes' },
 ];
 
 function mockInjuryDb(records, queries = [], audits = []) {
@@ -383,30 +386,31 @@ test('overview and guided fallback exclude all pre-launch injuries at Eastern mi
   assert.equal(after.currentMonth, '2027-01');
   assert.equal(after.injuryDataLive, true);
   assert.equal(after.injuryLaunchDate, '2027-01-01');
-  assert.equal(after.openInjuryCases, 3);
-  assert.deepEqual(after.currentInjuryCases.map(row => row.id).sort(), ['created-at-production', 'january-closed', 'launch-open', 'legacy-production']);
+  assert.equal(after.openInjuryCases, 2);
+  assert.deepEqual(after.currentInjuryCases.map(row => row.id).sort(), ['created-at-production', 'january-closed', 'launch-open']);
   assert.ok(after.currentInjuryCases.every(row => row.injuryDate === '2027-01-01'));
   assert.deepEqual(after.annualOshaRecordableCases.map(row => row.id).sort(), ['january-closed', 'launch-open']);
+  assert.deepEqual(after.injuryDataReviewCases.map(row => row.id).sort(), ['future-injury', 'invalid-closure', 'invalid-date', 'missing-created-date']);
   const afterFallback = await request('/ask', 'post', { question: 'How many open injury cases?' });
-  assert.match(afterFallback.answer, /3 official open injury cases, including 1 marked OSHA recordable/);
+  assert.match(afterFallback.answer, /2 official open injury cases, including 1 marked OSHA recordable/);
   assert.equal(prelaunchInjuryQueries.length, 0);
   assert.equal(audits.length, 2);
   assert.ok(audits.every(audit => audit.readOnly));
 
   // A legitimate case that started in January but closes in February remains
   // in the February view; a January case already closed then no longer does.
-  records.push({ _id: 'february-closed', injuryDateTime: '2027-01-25T12:00', closedAt: new Date('2027-02-01T05:00:00Z'), oshaRecordable: 'Yes' });
+  records.push({ _id: 'february-closed', injuryDateTime: '2027-01-25T12:00', createdAt: '2027-01-25T13:00', closedAt: new Date('2027-02-01T05:00:00Z'), oshaRecordable: 'Yes' });
   t.mock.timers.setTime(Date.parse('2027-02-01T05:00:00.000Z'));
   const february = await request('/overview', 'get');
   assert.equal(february.openInjuryCases, 3);
-  assert.deepEqual(february.currentInjuryCases.map(row => row.id).sort(), ['created-at-production', 'february-closed', 'launch-open', 'legacy-production']);
-  assert.deepEqual(february.annualOshaRecordableCases.map(row => row.id).sort(), ['february-closed', 'january-closed', 'launch-open']);
+  assert.deepEqual(february.currentInjuryCases.map(row => row.id).sort(), ['created-at-production', 'february-closed', 'future-injury', 'launch-open']);
+  assert.deepEqual(february.annualOshaRecordableCases.map(row => row.id).sort(), ['february-closed', 'future-injury', 'invalid-closure', 'january-closed', 'launch-open']);
 
-  records.push({ _id: 'next-year-open', injuryDateTime: '2028-01-01T00:00', closedAt: null, oshaRecordable: 'Yes' });
+  records.push({ _id: 'next-year-open', injuryDateTime: '2028-01-01T00:00', createdAt: '2028-01-01T00:30', closedAt: null, oshaRecordable: 'Yes' });
   t.mock.timers.setTime(Date.parse('2028-01-01T05:00:00.000Z'));
   const nextYear = await request('/overview', 'get');
   assert.equal(nextYear.openInjuryCases, 4);
-  assert.deepEqual(nextYear.currentInjuryCases.map(row => row.id).sort(), ['created-at-production', 'launch-open', 'legacy-production', 'next-year-open']);
+  assert.deepEqual(nextYear.currentInjuryCases.map(row => row.id).sort(), ['created-at-production', 'future-injury', 'launch-open', 'next-year-open']);
   assert.deepEqual(nextYear.annualOshaRecordableCases.map(row => row.id), ['next-year-open']);
 });
 
@@ -420,17 +424,36 @@ test('Smart AI open and monthly injury reports share the same launch boundary an
     currentDate,
   });
   const prelaunch = await resolveFor('2026-12-31')('get_monthly_hr_safety_summary', { month: '2027-01' });
-  assert.equal(prelaunch.injuryCases.officialDataAvailable, false);
+  assert.equal(prelaunch.officialDataAvailable, false);
+  assert.match(prelaunch.status, /future/i);
   const resolve = resolveFor('2027-01-31');
   const december = await resolve('get_monthly_hr_safety_summary', { month: '2026-12' });
   assert.equal(december.injuryCases.officialDataAvailable, false);
   assert.deepEqual(december.injuryCases.records, []);
   assert.ok(queries.every(query => query.name !== 'work_injury_cases'));
   const open = await resolve('get_open_case_summary', { category: 'injury' });
-  assert.equal(open.injury.openCases, 3);
+  assert.equal(open.injury.openCases, 2);
   assert.equal(open.injury.oshaRecordable, 1);
   const january = await resolve('get_monthly_hr_safety_summary', { month: '2027-01' });
   assert.equal(january.injuryCases.officialDataAvailable, true);
-  assert.equal(january.injuryCases.count, 4);
+  assert.equal(january.injuryCases.count, 3);
   assert.equal(january.injuryCases.records.every(record => record.injuryDate === '2027-01-01'), true);
+  const futureMonth = await resolve('get_monthly_hr_safety_summary', { month: '2027-02' });
+  assert.equal(futureMonth.officialDataAvailable, false);
+  assert.match(futureMonth.status, /future/i);
+  const annual = await resolve('get_annual_injury_summary', { year: 2027 });
+  assert.equal(annual.officialDataAvailable, true);
+  assert.equal(annual.oshaRecordableCases, 3);
+  assert.equal(annual.openCases, 1);
+  assert.equal(annual.closedCases, 1);
+  assert.equal(annual.dataReviewCases, 1);
+});
+
+test('guided fallback distinguishes annual OSHA totals from open Injury cases', async t => {
+  const request = mockExecutiveRouter(t, mockInjuryDb(rolloverInjuries));
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-31T17:00:00.000Z') });
+  const annual = await request('/ask', 'post', { question: 'How many OSHA recordable cases were there in 2027?' });
+  assert.match(annual.answer, /3 official OSHA-recordable cases for 2027/);
+  const open = await request('/ask', 'post', { question: 'How many open injury cases are there?' });
+  assert.match(open.answer, /2 official open injury cases/);
 });

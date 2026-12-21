@@ -2,6 +2,7 @@ const express = require('express');
 const ExcelJS = require('exceljs');
 const { MongoClient, ObjectId, ServerApiVersion } = require('mongodb');
 const { closureBlocker, closureWarnings, sanitizeCaseInput, totalCaseCost, withCurrentWorkStatus } = require('./data');
+const { easternDateKey, injuryReportingDate } = require('../executive/injuryReporting');
 
 const FINAL_APPROVER_EMAIL = 'myu@royaltrailersales.com';
 
@@ -56,6 +57,7 @@ function createWorkInjuryRouter({ uri, databaseName, requireTrainingSession }) {
       const employee = await findEmployee(db, req.body?.employeeId);
       const result = sanitizeCaseInput(req.body, employee, { requireEmployeeInjuryFolder: true });
       if (result.error) return res.status(400).json({ error: result.error });
+      if (injuryReportingDate(result.value.injuryDateTime) > easternDateKey()) return res.status(400).json({ error: 'Injury Date / Time cannot be in the future.' });
       const now = new Date();
       const record = { ...result.value, closedAt: null, closedBy: null, createdAt: now, createdBy: req.adminSession?.email || null, updatedAt: now, updatedBy: req.adminSession?.email || null };
       const inserted = await db.collection('work_injury_cases').insertOne(record);
@@ -77,6 +79,7 @@ function createWorkInjuryRouter({ uri, databaseName, requireTrainingSession }) {
       const employee = await findEmployee(db, existing.employeeId);
       const result = sanitizeCaseInput({ ...req.body, employeeId: existing.employeeId }, employee);
       if (result.error) return res.status(400).json({ error: result.error });
+      if (injuryReportingDate(result.value.injuryDateTime) > easternDateKey()) return res.status(400).json({ error: 'Injury Date / Time cannot be in the future.' });
       const update = { ...result.value, workStatus: existing.workStatus, otherWorkStatus: existing.otherWorkStatus || '', updatedAt: new Date(), updatedBy: req.adminSession?.email || null };
       await db.collection('work_injury_cases').updateOne({ _id: existing._id }, { $set: update });
       return res.json({ case: { ...existing, ...update, id: String(existing._id) } });
