@@ -21,8 +21,27 @@ test('catalogue deduplicates formatting without leaking people and keeps source 
   ]);
   assert.deepEqual(result.locations, [{ key: 'dearborn', label: 'Dearborn' }, { key: 'wixom', label: 'Wixom' }]);
   assert.deepEqual(result.departments, [{ key: 'office/admin', label: 'Office/Admin' }, { key: 'service', label: 'Service' }]);
+  assert.deepEqual(result.locationDepartments, [
+    { locationKey: 'dearborn', departmentKey: 'office/admin' },
+    { locationKey: 'wixom', departmentKey: 'service' },
+  ]);
   assert.equal(JSON.stringify(result).includes('private'), false);
   assert.deepEqual(Object.keys(DIRECTORY_PROJECTION).sort(), ['Department', 'Home Department', 'Location', '_id'].sort());
+});
+
+test('location department membership comes from employee pairs, not department names', () => {
+  const result = directoryFromEmployees([
+    { Location: 'Dearborn', Department: 'Shared Services' },
+    { Location: 'Wixom', Department: 'Shared Services' },
+    { Location: 'Wixom', Department: 'Dearborn Office' },
+    { Location: 'WIXOM', Department: 'Shared Services' },
+    { Location: 'Corporate', Department: '' },
+  ]);
+  assert.deepEqual(result.locationDepartments, [
+    { locationKey: 'dearborn', departmentKey: 'shared services' },
+    { locationKey: 'wixom', departmentKey: 'dearborn office' },
+    { locationKey: 'wixom', departmentKey: 'shared services' },
+  ]);
 });
 
 test('HTTP route requires authorization before any database call and returns only catalogue fields', async (t) => {

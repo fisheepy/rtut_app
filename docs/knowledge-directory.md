@@ -11,6 +11,11 @@ The response includes `source`, `schemaVersion`, `fetchedAt`, `locations`, and
 the Company App employee interface. No employee names, emails, IDs or payroll
 fields are queried or returned.
 
+`locationDepartments` returns deduplicated `{locationKey, departmentKey}` pairs
+from those same Active records. Select locations first, then show the union of
+departments with a matching pair. Names are not used to infer membership. Missing
+values do not produce pairs or broaden a document's readership.
+
 The endpoint requires a **dedicated** `KNOWLEDGE_DIRECTORY_TOKEN`, exactly 64
 hex characters, supplied in the Authorization Bearer header. It fails closed
 when unconfigured. It does not accept query-string tokens, admin cookies or the

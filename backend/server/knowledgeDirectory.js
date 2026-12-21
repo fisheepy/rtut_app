@@ -28,7 +28,18 @@ function directoryFromEmployees(rows) {
     }
     return [...found.values()].sort((a, b) => a.label.localeCompare(b.label, 'en'));
   }
-  return { source: 'Company App', locations: options('location'), departments: options('department') };
+  // Keep the relationship, not just two unrelated option lists. The upload form
+  // can union departments for selected locations without guessing from labels.
+  const pairs = new Map();
+  for (const row of normalized) {
+    const locationKey = normalizeEmployeeFieldValue(row.location);
+    const departmentKey = normalizeEmployeeFieldValue(row.department);
+    if (!locationKey || !departmentKey) continue;
+    pairs.set(JSON.stringify([locationKey, departmentKey]), { locationKey, departmentKey });
+  }
+  const locationDepartments = [...pairs.values()].sort((a, b) =>
+    a.locationKey.localeCompare(b.locationKey, 'en') || a.departmentKey.localeCompare(b.departmentKey, 'en'));
+  return { source: 'Company App', locations: options('location'), departments: options('department'), locationDepartments };
 }
 
 function createKnowledgeDirectoryRouter({ uri, databaseName, token = () => process.env.KNOWLEDGE_DIRECTORY_TOKEN, createClient, now = () => new Date() }) {
