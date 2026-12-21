@@ -1,0 +1,66 @@
+const { timingSafeEqual } = require('node:crypto');
+const { canonicalizeEmployeeRosterFields, cleanEmployeeFieldLabel, normalizeEmployeeFieldValue } = require('./training/employeeFieldFormat');
+
+const DIRECTORY_PROJECTION = Object.freeze({ _id: 0, Location: 1, 'Home Department': 1, Department: 1 });
+
+function directoryTokenAccepted(header, configuredToken) {
+  // A dedicated credential cannot be used on employee, payroll or admin routes.
+  if (!/^[a-f0-9]{64}$/i.test(String(configuredToken || ''))) return false;
+  const match = /^Bearer ([a-f0-9]{64})$/i.exec(String(header || ''));
+  return Boolean(match) && timingSafeEqual(Buffer.from(match[1]), Buffer.from(configuredToken));
+}
+
+function directoryFromEmployees(rows) {
+  const normalized = canonicalizeEmployeeRosterFields(rows.map((r) => ({
+    location: r.Location,
+    department: r['Home Department'] || r.Department,
+  })), ['location', 'department']);
+  function options(field) {
+    const found = new Map();
+    for (const row of normalized) {
+      const label = cleanEmployeeFieldLabel(row[field]);
+      if (!label) continue;
+      const key = normalizeEmployeeFieldValue(label);
+      found.set(key, { key, label });
+    }
+    return [...found.values()].sort((a, b) => a.label.localeCompare(b.label, 'en'));
+  }
+  return { source: 'Company App', locations: options('location'), departments: options('department') };
+}
+
+function createKnowledgeDirectoryRouter({ uri, databaseName, token = () => process.env.KNOWLEDGE_DIRECTORY_TOKEN, createClient, now = () => new Date() }) {
+  const express = require('express');
+  const router = express.Router();
+  const clientFactory = createClient || (() => {
+    const { MongoClient } = require('mongodb');
+    return new MongoClient(uri, { serverSelectionTimeoutMS: 10000 });
+  });
+  router.get('/', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (!directoryTokenAccepted(req.get('authorization'), token())) {
+      return res.status(401).json({ error: 'Directory access is not authorized.' });
+    }
+    const client = clientFactory();
+    try {
+      await client.connect();
+      // No general employee endpoint or due-change reconciler: this is read-only.
+      const rows = await client.db(databaseName).collection('employees')
+        .find({}, { projection: DIRECTORY_PROJECTION }).limit(20001).toArray();
+      if (rows.length > 20000) throw new Error('Directory source exceeds supported size');
+      const directory = directoryFromEmployees(rows);
+      if (!directory.locations.length || !directory.departments.length) {
+        return res.status(503).json({ error: 'The directory is incomplete. Keep the last verified directory.' });
+      }
+      return res.json({ ...directory, schemaVersion: 1, fetchedAt: now().toISOString(),
+        retirementPolicy: 'Missing values do not automatically retire existing Knowledge Sharing entries.' });
+    } catch {
+      // Never log the credential, database URI or employee records.
+      return res.status(503).json({ error: 'Directory is unavailable. Keep the last verified directory.' });
+    } finally {
+      await client.close();
+    }
+  });
+  return router;
+}
+
+module.exports = { createKnowledgeDirectoryRouter, directoryTokenAccepted, directoryFromEmployees, DIRECTORY_PROJECTION };
