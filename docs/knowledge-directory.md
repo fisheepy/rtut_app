@@ -1,7 +1,10 @@
 # Knowledge Sharing directory integration
 
 `GET /api/knowledge-directory` returns distinct Location and Home Department
-(Department fallback) options from Company App employee records. Each option has
+(Department fallback) options from current Company App employee records, using
+the same `Account Active = Active` filter as its current employee roster. Historical
+and missing-status records do not supply current options. The response declares
+`employeeScope: Active`. Each option has
 `key` (normalized source identity) and `label` (Company App display name).
 The response includes `source`, `schemaVersion`, `fetchedAt`, `locations`, and
 `departments`. Case, whitespace and slash variants use the same normalizer as

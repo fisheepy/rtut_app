@@ -2,6 +2,9 @@ const { timingSafeEqual } = require('node:crypto');
 const { canonicalizeEmployeeRosterFields, cleanEmployeeFieldLabel, normalizeEmployeeFieldValue } = require('./training/employeeFieldFormat');
 
 const DIRECTORY_PROJECTION = Object.freeze({ _id: 0, Location: 1, 'Home Department': 1, Department: 1 });
+// Match the current employee roster's definition of Active. Historical employee
+// labels must not be proposed as current reader options.
+const DIRECTORY_FILTER = Object.freeze({ 'Account Active': 'Active' });
 
 function directoryTokenAccepted(header, configuredToken) {
   // A dedicated credential cannot be used on employee, payroll or admin routes.
@@ -45,13 +48,13 @@ function createKnowledgeDirectoryRouter({ uri, databaseName, token = () => proce
       await client.connect();
       // No general employee endpoint or due-change reconciler: this is read-only.
       const rows = await client.db(databaseName).collection('employees')
-        .find({}, { projection: DIRECTORY_PROJECTION }).limit(20001).toArray();
+        .find(DIRECTORY_FILTER, { projection: DIRECTORY_PROJECTION }).limit(20001).toArray();
       if (rows.length > 20000) throw new Error('Directory source exceeds supported size');
       const directory = directoryFromEmployees(rows);
       if (!directory.locations.length || !directory.departments.length) {
         return res.status(503).json({ error: 'The directory is incomplete. Keep the last verified directory.' });
       }
-      return res.json({ ...directory, schemaVersion: 1, fetchedAt: now().toISOString(),
+      return res.json({ ...directory, schemaVersion: 1, employeeScope: 'Active', fetchedAt: now().toISOString(),
         retirementPolicy: 'Missing values do not automatically retire existing Knowledge Sharing entries.' });
     } catch {
       // Never log the credential, database URI or employee records.
@@ -63,4 +66,4 @@ function createKnowledgeDirectoryRouter({ uri, databaseName, token = () => proce
   return router;
 }
 
-module.exports = { createKnowledgeDirectoryRouter, directoryTokenAccepted, directoryFromEmployees, DIRECTORY_PROJECTION };
+module.exports = { createKnowledgeDirectoryRouter, directoryTokenAccepted, directoryFromEmployees, DIRECTORY_PROJECTION, DIRECTORY_FILTER };

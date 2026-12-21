@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
-const { createKnowledgeDirectoryRouter, directoryTokenAccepted, directoryFromEmployees, DIRECTORY_PROJECTION } = require('./knowledgeDirectory');
+const { createKnowledgeDirectoryRouter, directoryTokenAccepted, directoryFromEmployees, DIRECTORY_PROJECTION, DIRECTORY_FILTER } = require('./knowledgeDirectory');
 
 test('directory credential fails closed and only accepts the dedicated bearer header', () => {
   const token = 'a'.repeat(64);
@@ -36,8 +36,13 @@ test('HTTP route requires authorization before any database call and returns onl
       return { connect: async () => {}, close: async () => { closes += 1; }, db: () => ({ collection: (name) => {
         assert.equal(name, 'employees');
         return { find: (filter, options) => {
-          assert.deepEqual(filter, {}); assert.deepEqual(options.projection, DIRECTORY_PROJECTION);
-          return { limit: (n) => { assert.equal(n, 20001); return { toArray: async () => [{ Location: 'Dearborn', Department: 'Service' }] }; } };
+          assert.deepEqual(filter, { 'Account Active': 'Active' }); assert.deepEqual(options.projection, DIRECTORY_PROJECTION);
+          const source = [
+            { 'Account Active': 'Active', Location: 'Dearborn', Department: 'Service' },
+            { 'Account Active': 'Inactive', Location: 'Historical Typo', Department: 'Historical Department' },
+            { Location: 'Missing Status', Department: 'Unknown' },
+          ];
+          return { limit: (n) => { assert.equal(n, 20001); return { toArray: async () => source.filter(row => row['Account Active'] === filter['Account Active']) }; } };
         } };
       } }) };
     } }));
@@ -52,6 +57,10 @@ test('HTTP route requires authorization before any database call and returns onl
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const body = await response.json();
   assert.equal(body.source, 'Company App'); assert.equal(body.departments[0].label, 'Service');
+  assert.equal(body.employeeScope, 'Active');
+  assert.deepEqual(body.locations, [{ key: 'dearborn', label: 'Dearborn' }]);
+  assert.deepEqual(body.departments, [{ key: 'service', label: 'Service' }]);
+  assert.deepEqual(DIRECTORY_FILTER, { 'Account Active': 'Active' });
   assert.equal(closes, 1);
   assert.equal((await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${token}` } })).status, 404);
   assert.equal(clients, 1);
