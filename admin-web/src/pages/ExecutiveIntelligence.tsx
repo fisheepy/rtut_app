@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { startRefresh } from "../shared/executiveOverviewRefresh.ts";
 import {
   ArrowLeft,
   ArrowRight,
@@ -756,17 +757,49 @@ export default function ExecutiveIntelligence() {
   const [partsServiceTitleSearch, setPartsServiceTitleSearch] = useState("");
   const [partsServiceStatusFilter, setPartsServiceStatusFilter] = useState<"all" | PartsServiceClassification>("all");
 
-  async function loadOverview() {
-    const result = await api.get<Overview>("/executive/overview");
-    setOverview(result.data);
-  }
+  const controller = useRef<ReturnType<typeof startRefresh> | null>(null);
+  const [stale, setStale] = useState(false);
+  const loadOverview = () => controller.current?.refresh(true);
+
+  useEffect(() => {
+    if (authState !== "authenticated") return;
+    const active = startRefresh(async signal => {
+      try {
+        const result = await api.get<Overview>("/executive/overview", { signal, timeout: 45000 });
+        if (!signal.aborted && !active.superseded()) { setOverview(result.data); setStale(false); }
+        return true;
+      } catch (err: any) {
+        if (!signal.aborted) {
+          if ([401, 403].includes(err.response?.status)) {
+            active.stop();
+            setOverview(null);
+            setAuthState("signed-out");
+          } else setStale(true);
+        }
+        return false;
+      }
+    });
+    controller.current = active;
+    void active.refresh(true);
+    const resume = () => void active.refresh(false, true);
+    const timer = window.setInterval(() => void active.refresh(), 30000);
+    const events = ["focus", "online", "pageshow"];
+    events.forEach(event => window.addEventListener(event, resume));
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      active.stop();
+      controller.current = null;
+      window.clearInterval(timer);
+      events.forEach(event => window.removeEventListener(event, resume));
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, [authState]);
 
   useEffect(() => {
     api
       .get("/executive-auth/me")
       .then(async () => {
         setAuthState("authenticated");
-        await loadOverview();
       })
       .catch(() => setAuthState("signed-out"));
   }, []);
@@ -783,6 +816,7 @@ export default function ExecutiveIntelligence() {
       await api.put("/executive/workforce-activity/previous-month-visibility", { hidden: next });
       setHidePreviousMonthRecords(next);
       setOverview((current) => current ? { ...current, previousMonthRecordsHidden: next } : current);
+      void loadOverview();
     } catch (requestError: any) {
       setError(requestError.response?.data?.error || "The shared month visibility setting could not be updated.");
     }
@@ -862,6 +896,7 @@ export default function ExecutiveIntelligence() {
   }
 
   async function logout() {
+    controller.current?.stop();
     await api.post("/executive-auth/logout").catch(() => {});
     setAuthState("signed-out");
     setOverview(null);
@@ -917,7 +952,6 @@ export default function ExecutiveIntelligence() {
       <ExecutiveLogin
         onLogin={() => {
           setAuthState("authenticated");
-          void loadOverview();
         }}
       />
     );
@@ -1168,6 +1202,7 @@ export default function ExecutiveIntelligence() {
               </button>
             ))}
           </div>
+          {stale && <p role="alert" className="rounded-xl bg-amber-100 p-3 text-amber-950">Dashboard data may be outdated. Retrying automatically.</p>}
           {error && (
             <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">
               {error}
