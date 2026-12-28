@@ -22,6 +22,7 @@ const { createInsuranceBreakoutRouter } = require('./insuranceBreakout/routes');
 const { createCommissionRosterRouter } = require('./commissionRoster/routes');
 const { createTrainingRouter } = require('./training/routes');
 const { createKnowledgeDirectoryRouter } = require('./knowledgeDirectory');
+const { createKnowledgeReaderAccessRouter } = require('./knowledgeReaderAccess');
 const { createTrainingAuthRouter } = require('./training/authRoutes');
 const { createWorkInjuryRouter } = require('./workInjury/routes');
 const { createAccidentNearMissRouter } = require('./accidentNearMiss/routes');
@@ -435,6 +436,7 @@ app.post("/search", async (req, res) => {
 
 // Dedicated read-only catalogue for Knowledge Sharing; disabled without its own credential.
 app.use('/api/knowledge-directory', createKnowledgeDirectoryRouter({ uri, databaseName: database_name }));
+app.use('/api/knowledge-reader-access', createKnowledgeReaderAccessRouter({ uri, databaseName: database_name }));
 
 app.get('/employees', cors(), requireAdminSession, async (req, res, next) => {
     const loginName = req.adminSession;
