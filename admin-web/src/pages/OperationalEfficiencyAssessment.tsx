@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, BriefcaseBusiness, Gauge, Network, UsersRound } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { api } from "../shared/api";
 
 type Data = {
@@ -26,17 +26,26 @@ const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 export default function OperationalEfficiencyAssessment() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { api.get<Data>("/executive/annual-assessment/2026/operational-efficiency").then(r => setData(r.data)).catch(() => setError("Operational Efficiency data could not be loaded.")); }, []);
+  const { search } = useLocation();
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(null);
+    setError("");
+    api.get<Data>("/executive/annual-assessment/2026/operational-efficiency" + search, { signal: controller.signal })
+      .then(r => { if (!controller.signal.aborted) setData(r.data); })
+      .catch(err => { if (!controller.signal.aborted) setError(err.response?.data?.error || "Operational Efficiency data could not be loaded."); });
+    return () => controller.abort();
+  }, [search]);
   const recruiting = useMemo(() => data ? {
     costPerHire: data.recruitment.spend / data.recruitment.actualHires,
     applyToHire: data.recruitment.actualHires / data.recruitment.applications,
     trackedConversion: data.recruitment.actualHires / data.recruitment.trackedOutcomes,
     lossRate: (data.recruitment.withdrawn + data.recruitment.declined) / data.recruitment.trackedOutcomes,
   } : null, [data]);
-  if (error) return <div className="rounded-3xl border border-rose-200 bg-rose-50 p-8 font-bold text-rose-800">{error}</div>;
+  if (error) return <div className="rounded-3xl border border-rose-200 bg-rose-50 p-8 font-bold text-rose-800">{error} <Link className="underline" to={"/executive-intelligence/annual-assessment/2026" + search}>Back to Annual Assessment</Link></div>;
   if (!data || !recruiting) return <div className="grid min-h-[50vh] place-items-center text-sm font-bold text-slate-500">Loading Operational Efficiency…</div>;
   return <div className="space-y-7">
-    <Link className="inline-flex items-center gap-2 text-sm font-bold text-indigo-700" to="/executive-intelligence/annual-assessment/2026"><ArrowLeft className="h-4 w-4"/>Back to Annual Assessment</Link>
+    <Link className="inline-flex items-center gap-2 text-sm font-bold text-indigo-700" to={"/executive-intelligence/annual-assessment/2026" + search}><ArrowLeft className="h-4 w-4"/>Back to Annual Assessment</Link>
     <section className="rounded-3xl bg-gradient-to-br from-slate-950 via-amber-950 to-orange-800 p-8 text-white shadow-xl">
       <p className="text-xs font-black uppercase tracking-[0.25em] text-amber-200">2026 Human Capital &amp; Safety Annual Assessment</p>
       <div className="mt-4 flex flex-wrap items-end justify-between gap-6"><div><h1 className="text-4xl font-black">Operational Efficiency</h1><p className="mt-3 max-w-3xl text-sm leading-6 text-amber-50/85">Evaluates recruiting efficiency, employee platform adoption, HR operating leverage, and the productivity gain created by Royal’s new integrated HR &amp; Safety system.</p></div><div className="rounded-2xl bg-white/10 px-6 py-4 text-center"><div className="text-5xl font-black">{data.score}</div><div className="text-xs font-bold uppercase tracking-widest">/ 100 · {data.scoreLabel}</div></div></div>

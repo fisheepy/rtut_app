@@ -330,6 +330,33 @@ function mockInjuryDb(records, queries = [], audits = []) {
   };
 }
 
+test('efficiency archive selects exact version without live reads or unauthorized access', async t => {
+  const { MongoClient } = require('mongodb');
+  t.mock.method(MongoClient.prototype, 'connect', async function () { return this; });
+  t.mock.method(MongoClient.prototype, 'close', async () => {});
+  t.mock.method(MongoClient.prototype, 'db', () => ({
+    collection(name) {
+      assert.equal(name, 'executive_annual_assessment_snapshots');
+      return { find(query) { return { sort() { return this; }, limit() { return this; }, async next() {
+        if (query.version === 3) return null;
+        return { version: query.version, data: query.version === 1 ? {} : { operationalEfficiency: { employeeBase: 205 } } };
+      } }; } };
+    }
+  }));
+  const router = require('./routes').createExecutiveRouter({ uri: 'mongodb://127.0.0.1:1/', databaseName: 'mock', requireExecutiveSession: () => {} });
+  const handler = router.stack.find(l => l.route?.path.endsWith('/operational-efficiency')).route.stack[0].handle;
+  async function read(version, email = 'myu@royaltrailersales.com') {
+    const res = { code: 200, status(code) { this.code = code; return this; }, json(data) { this.data = data; } };
+    await handler({ query: { version }, adminSession: { email } }, res, () => assert.fail('Unexpected live read'));
+    return res;
+  }
+  assert.equal((await read('2')).data.employeeBase, 205);
+  assert.match((await read('1')).data.error, /not archived/);
+  assert.equal((await read('3')).code, 404);
+  assert.equal((await read(['1', '2'])).code, 400);
+  assert.equal((await read('2', 'other@example.org')).code, 403);
+});
+
 function mockExecutiveRouter(t, db) {
   const { MongoClient } = require('mongodb');
   const { createExecutiveRouter } = require('./routes');

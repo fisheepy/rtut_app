@@ -430,22 +430,30 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     return response.json();
   };
 
-  router.get('/annual-assessment/2026', async (req, res, next) => {
-    if (draftRequested(req) || !shouldLoadAnnualSnapshot(2026, req.query?.version)) return next();
+  const archivedSection = key => async (req, res, next) => {
+    if (!isMyra(req)) return res.status(403).json({ error: 'Annual Assessment access restricted.' });
+    const version = req.query?.version;
+    if (version !== undefined && (typeof version !== 'string' || !/^[1-9]\d*$/.test(version) || !Number.isSafeInteger(Number(version)) || req.query.draft !== undefined)) {
+      return res.status(400).json({ error: 'Select one valid annual version or draft.' });
+    }
+    if (draftRequested(req) || !shouldLoadAnnualSnapshot(2026, version)) return next();
     const client = createClient();
     try {
       await client.connect();
       const snapshot = await loadAnnualSnapshot(client.db(databaseName), 2026, req.query?.version);
-      const response = snapshotSection(snapshot, 'assessment');
+      const response = snapshotSection(snapshot, key);
       if (response) return res.json(response);
-      return next();
+      return res.status(404).json({ error: snapshot
+        ? `${key === 'operationalEfficiency' ? 'Operational Efficiency' : 'Annual Assessment'} was not archived in version ${snapshot.version}. Live data will not be substituted.`
+        : 'No published Annual Assessment found for this selection.' });
     } catch (error) {
       console.error('Unable to load the published Annual Assessment snapshot:', error);
-      return next();
+      return res.status(500).json({ error: 'Annual archive unavailable. Live data will not be substituted.' });
     } finally {
       await client.close().catch(() => {});
     }
-  });
+  };
+  router.get('/annual-assessment/2026', archivedSection('assessment'));
 
   router.get('/annual-assessment/2026', (req, res) => {
     if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
@@ -475,7 +483,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     });
   });
 
-  router.get('/annual-assessment/2026/operational-efficiency', async (req, res) => {
+  router.get('/annual-assessment/2026/operational-efficiency', archivedSection('operationalEfficiency'), async (req, res) => {
     if (!isMyra(req)) return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
     const client = createClient();
     try {
@@ -536,7 +544,8 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     const revisionNote = clean(req.body?.revisionNote);
     const client = createClient();
     try {
-      const [assessment, workforceStability, benchStrength, safetyPerformance, overview] = await Promise.all([
+      const [assessment, workforceStability, benchStrength, safetyPerformance, overview, operationalEfficiency] = await Promise.all([
+        fetchDraftSection(req, '/api/executive/annual-assessment/2026/operational-efficiency'),
         fetchDraftSection(req, '/api/executive/annual-assessment/2026'),
         fetchDraftSection(req, '/api/executive/annual-assessment/2026/workforce-stability'),
         fetchDraftSection(req, '/api/executive/annual-assessment/2026/talent-readiness/bench-strength'),
@@ -561,6 +570,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           benchStrength,
           safetyPerformance,
           overviewTurnover: overview.turnover,
+          operationalEfficiency,
         },
       });
       await collection.insertOne(document);
