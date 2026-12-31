@@ -339,7 +339,7 @@ test('efficiency archive selects exact version without live reads or unauthorize
       assert.equal(name, 'executive_annual_assessment_snapshots');
       return { find(query) { return { sort() { return this; }, limit() { return this; }, async next() {
         if (query.version === 3) return null;
-        return { version: query.version, data: query.version === 1 ? {} : { operationalEfficiency: { employeeBase: 205 } } };
+        return { version: query.version, data: query.version === 1 ? {} : { operationalEfficiency: { employeeBase: 205, companyApp: {}, recruitment: {} } } };
       } }; } };
     }
   }));
@@ -351,10 +351,44 @@ test('efficiency archive selects exact version without live reads or unauthorize
     return res;
   }
   assert.equal((await read('2')).data.employeeBase, 205);
+  for (const layer of router.stack.filter(l => !l.route?.stack[0].handle.toString().includes('SAFETY_PERFORMANCE_2026') && /safety-performance|workforce-stability|bench-strength|pay-structure/.test(l.route?.path))) {
+    const res = { status(code) { this.code = code; return this; }, json() {} };
+    await layer.route.stack[0].handle({ query: { version: '1' }, adminSession: { email: 'myu@royaltrailersales.com' } }, res, () => assert.fail('Unexpected live fallback'));
+    assert.equal(res.code, 404);
+  }
   assert.match((await read('1')).data.error, /not archived/);
   assert.equal((await read('3')).code, 404);
   assert.equal((await read(['1', '2'])).code, 400);
   assert.equal((await read('2', 'other@example.org')).code, 403);
+});
+
+test('publication stores each draft under its own key and rejects misplaced data', async t => {
+  const { MongoClient } = require('mongodb');
+  const saved = [];
+  t.mock.method(MongoClient.prototype, 'connect', async function () { return this; });
+  t.mock.method(MongoClient.prototype, 'close', async () => {});
+  t.mock.method(MongoClient.prototype, 'db', () => ({ collection: () => ({
+    createIndex: async () => {}, find: () => ({ sort() { return this; }, limit() { return this; }, next: async () => null }),
+    insertOne: async doc => saved.push(doc),
+  }) }));
+  const drafts = {
+    2026: { sections: [] }, 'workforce-stability': { preliminaryScore: 81 },
+    'bench-strength': { talentReadinessScore: 84 }, 'safety-performance': require('./safetyPerformance2026.json'),
+    'operational-efficiency': { companyApp: {}, recruitment: {} }, 'pay-structure': { salaryEmployees: [], hourlyEmployees: [] },
+    overview: { turnover: { ytd: { summary: {} }, partsService: { ytd: {} } } },
+  };
+  t.mock.method(globalThis, 'fetch', async url => ({ ok: true, json: async () => drafts[new URL(url).pathname.split('/').pop()] }));
+  const router = require('./routes').createExecutiveRouter({ uri: 'mongodb://127.0.0.1:1/', databaseName: 'mock', requireExecutiveSession: () => {} });
+  const publish = router.stack.find(l => l.route?.path.endsWith('/snapshots/publish')).route.stack[0].handle;
+  const run = () => publish({ protocol: 'http', get: () => 'localhost', headers: {}, adminSession: { email: 'myu@royaltrailersales.com' } }, { status() { return this; }, json() {} });
+  await run();
+  assert.deepEqual(saved[0].data.assessment, drafts[2026]);
+  assert.deepEqual(saved[0].data.operationalEfficiency, drafts['operational-efficiency']);
+  assert.deepEqual(saved[0].data.overviewTurnover, drafts.overview.turnover);
+  assert.deepEqual(saved[0].data.payStructure, drafts['pay-structure']);
+  drafts[2026] = drafts['operational-efficiency'];
+  await run();
+  assert.equal(saved.length, 1);
 });
 
 function mockExecutiveRouter(t, db) {

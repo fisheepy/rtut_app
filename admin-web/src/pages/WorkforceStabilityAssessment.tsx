@@ -199,16 +199,20 @@ export default function WorkforceStabilityAssessment() {
   } | null>(null);
 
   useEffect(() => {
+    let active = true;
+    setAnalysis(null);
+
     api
       .get<Analysis>(`/executive/annual-assessment/2026/workforce-stability${versionSuffix}`)
-      .then((response) => setAnalysis(response.data))
-      .catch((requestError) =>
+      .then((response) => active && setAnalysis(response.data))
+      .catch((requestError) => active &&
         setError(
           requestError instanceof Error
             ? requestError.message
             : "Unable to load Workforce Stability.",
         ),
       );
+    return () => { active = false; };
   }, [versionSuffix]);
 
   if (error)

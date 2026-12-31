@@ -58,21 +58,28 @@ export default function AnnualAssessment() {
   const [state, setState] = useState<"loading" | "ready" | "denied">("loading");
 
   useEffect(() => {
-    Promise.all([
-      api.get<Assessment>(`/executive/annual-assessment/2026${versionSuffix}`),
+    let active = true;
+    setState("loading");
+    api.get<Assessment & { snapshot?: SnapshotMeta }>(`/executive/annual-assessment/2026${versionSuffix}`).then(assessment => {
+      const versionSuffix = assessment.data.snapshot ? "?version=" + assessment.data.snapshot.version : "?draft=1";
+      return Promise.all([
+      assessment,
       api.get<WorkforceScore>(`/executive/annual-assessment/2026/workforce-stability${versionSuffix}`),
       api.get<TalentReadinessScore>(`/executive/annual-assessment/2026/talent-readiness/bench-strength${versionSuffix}`),
       api.get<SafetyPerformanceScore>(`/executive/annual-assessment/2026/safety-performance${versionSuffix}`),
       api.get<SnapshotStatus>("/executive/annual-assessment/2026/snapshots"),
-    ])
+    ]); })
       .then(([assessmentResult, workforceResult, talentResult, safetyResult, snapshotResult]) => {
+        if (!active) return;
         const nextAssessment = assessmentResult.data;
+        if (!selectedVersion && nextAssessment.snapshot) setSearchParams({ version: String(nextAssessment.snapshot.version) }, { replace: true });
         nextAssessment.sections = nextAssessment.sections.map((section) => section.id === "workforce-stability" ? { ...section, score: workforceResult.data.preliminaryScore, scoreLabel: workforceResult.data.scoreLabel } : section.id === "talent-readiness" ? { ...section, score: talentResult.data.talentReadinessScore ?? section.score ?? 84, scoreLabel: "Meets Royal Standard" } : section.id === "safety-performance" ? { ...section, score: safetyResult.data.score ?? section.score ?? 80, scoreLabel: safetyResult.data.scoreLabel ?? "Meets Royal Standard" } : section);
         setAssessment(nextAssessment);
         setSnapshotStatus(snapshotResult.data);
         setState("ready");
       })
-      .catch(() => setState("denied"));
+      .catch(() => { if (active) setState("denied"); });
+    return () => { active = false; };
   }, [versionSuffix]);
 
   const publishSnapshot = async () => {
@@ -102,7 +109,7 @@ export default function AnnualAssessment() {
       <div className="mx-auto grid min-h-[70vh] max-w-2xl place-items-center px-6 text-center">
         <div className="rounded-3xl border border-slate-200 bg-white p-10 shadow-xl">
           <LockKeyhole className="mx-auto h-12 w-12 text-slate-400" />
-          <h1 className="mt-5 text-2xl font-black text-slate-950">Private draft access</h1>
+          <h1 className="mt-5 text-2xl font-black text-slate-950">Annual report unavailable</h1>
           <p className="mt-3 text-sm leading-6 text-slate-600">This assessment is currently available only to Myra Yu while the content and measures are being developed.</p>
           <Link className="mt-6 inline-flex items-center gap-2 font-bold text-indigo-700 hover:text-indigo-900" to="/executive-intelligence">
             <ArrowLeft className="h-4 w-4" /> Back to Executive Intelligence

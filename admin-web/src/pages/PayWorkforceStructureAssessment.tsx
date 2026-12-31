@@ -46,10 +46,14 @@ export default function PayWorkforceStructureAssessment() {
   const [selectedExternalGroup, setSelectedExternalGroup] = useState("");
 
   useEffect(() => {
-    api.get<GrossPayAnalysis>("/compensation/gross-pay-analysis")
-      .then((response) => setData(response.data))
-      .catch(() => setError("Compensation Analysis data could not be loaded."));
-  }, []);
+    let active = true;
+    setData(null); setError("");
+
+    api.get<GrossPayAnalysis>("/executive/annual-assessment/2026/pay-structure" + suffix)
+      .then((response) => active && setData(response.data))
+      .catch(() => active && setError("Compensation Analysis data could not be loaded."));
+    return () => { active = false; };
+  }, [suffix]);
 
   const metrics = useMemo(() => {
     if (!data) return null;

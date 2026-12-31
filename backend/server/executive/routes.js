@@ -430,6 +430,15 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     return response.json();
   };
 
+  const validSection = (key, item) => Boolean({
+    assessment: Array.isArray(item?.sections),
+    operationalEfficiency: item?.companyApp && item?.recruitment,
+    workforceStability: Number.isFinite(item?.preliminaryScore),
+    benchStrength: Number.isFinite(item?.talentReadinessScore),
+    safetyPerformance: Array.isArray(item?.recordableCases) && item?.annualComparison?.some(row => row.year === 2026),
+    payStructure: Array.isArray(item?.salaryEmployees) && Array.isArray(item?.hourlyEmployees),
+    overviewTurnover: item?.ytd?.summary && item?.partsService?.ytd,
+  }[key]);
   const archivedSection = key => async (req, res, next) => {
     if (!isMyra(req)) return res.status(403).json({ error: 'Annual Assessment access restricted.' });
     const version = req.query?.version;
@@ -442,7 +451,10 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       await client.connect();
       const snapshot = await loadAnnualSnapshot(client.db(databaseName), 2026, req.query?.version);
       const response = snapshotSection(snapshot, key);
-      if (response) return res.json(response);
+      if (validSection(key, response)) {
+        if (req.path?.endsWith('.xlsx')) { res.locals.safety = response; return next(); }
+        return res.json(response);
+      }
       return res.status(404).json({ error: snapshot
         ? `${key === 'operationalEfficiency' ? 'Operational Efficiency' : 'Annual Assessment'} was not archived in version ${snapshot.version}. Live data will not be substituted.`
         : 'No published Annual Assessment found for this selection.' });
@@ -518,6 +530,20 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     } finally { await client.close().catch(() => {}); }
   });
 
+  router.get('/annual-assessment/2026/pay-structure', archivedSection('payStructure'), async (req, res) => {
+    const client = createClient();
+    try {
+      await client.connect();
+      const db = client.db(databaseName);
+      const [employees, changes] = await Promise.all([
+        db.collection('employees').find({}, { projection: { 'First Name': 1, 'Last Name': 1, 'Pay Rate': 1, 'Pay Rate Type': 1, 'Pay Category': 1, 'Pay Rate Updated At': 1 } }).toArray(),
+        db.collection('employee_hr_employment_change').find({}, { projection: { employeeId: 1, effectiveDate: 1, requestedTracking: 1, changes: 1, tasks: 1 } }).toArray(),
+      ]);
+      return res.json(require('../compensation/analysis').getCompensationGrossPayAnalysis(employees, changes));
+    } catch { return res.status(500).json({ error: 'Pay structure unavailable.' }); }
+    finally { await client.close().catch(() => {}); }
+  });
+
   router.get('/annual-assessment/2026/snapshots', async (req, res) => {
     const client = createClient();
     try {
@@ -544,14 +570,15 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     const revisionNote = clean(req.body?.revisionNote);
     const client = createClient();
     try {
-      const [assessment, workforceStability, benchStrength, safetyPerformance, overview, operationalEfficiency] = await Promise.all([
-        fetchDraftSection(req, '/api/executive/annual-assessment/2026/operational-efficiency'),
-        fetchDraftSection(req, '/api/executive/annual-assessment/2026'),
-        fetchDraftSection(req, '/api/executive/annual-assessment/2026/workforce-stability'),
-        fetchDraftSection(req, '/api/executive/annual-assessment/2026/talent-readiness/bench-strength'),
-        fetchDraftSection(req, '/api/executive/annual-assessment/2026/safety-performance'),
-        fetchDraftSection(req, '/api/executive/overview'),
-      ]);
+      const paths = {
+        assessment: '', workforceStability: '/workforce-stability',
+        benchStrength: '/talent-readiness/bench-strength', safetyPerformance: '/safety-performance',
+        operationalEfficiency: '/operational-efficiency', payStructure: '/pay-structure',
+      };
+      const data = Object.fromEntries(await Promise.all(Object.entries(paths).map(async ([key, suffix]) =>
+        [key, await fetchDraftSection(req, '/api/executive/annual-assessment/2026' + suffix)])));
+      data.overviewTurnover = (await fetchDraftSection(req, '/api/executive/overview')).turnover;
+      if (!Object.entries(data).every(([key, value]) => validSection(key, value))) throw new Error('Incomplete annual report');
       await client.connect();
       const db = client.db(databaseName);
       const collection = db.collection('executive_annual_assessment_snapshots');
@@ -564,14 +591,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         publishedBy: req.adminSession?.email,
         revisionNote,
         sourceCommit: process.env.HEROKU_SLUG_COMMIT || '',
-        data: {
-          assessment,
-          workforceStability,
-          benchStrength,
-          safetyPerformance,
-          overviewTurnover: overview.turnover,
-          operationalEfficiency,
-        },
+        data,
       });
       await collection.insertOne(document);
       if (latest) {
@@ -589,22 +609,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     }
   });
 
-  router.get('/annual-assessment/2026/safety-performance', async (req, res, next) => {
-    if (draftRequested(req) || !shouldLoadAnnualSnapshot(2026, req.query?.version)) return next();
-    const client = createClient();
-    try {
-      await client.connect();
-      const snapshot = await loadAnnualSnapshot(client.db(databaseName), 2026, req.query?.version);
-      const response = snapshotSection(snapshot, 'safetyPerformance');
-      if (response) return res.json(response);
-      return next();
-    } catch (error) {
-      console.error('Unable to load the published Safety Performance snapshot:', error);
-      return next();
-    } finally {
-      await client.close().catch(() => {});
-    }
-  });
+  router.get('/annual-assessment/2026/safety-performance', archivedSection('safetyPerformance'));
 
   router.get('/annual-assessment/2026/safety-performance', (req, res) => {
     if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
@@ -613,7 +618,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     return res.json(SAFETY_PERFORMANCE_2026);
   });
 
-  router.get('/annual-assessment/2026/safety-performance/report.xlsx', async (req, res) => {
+  router.get('/annual-assessment/2026/safety-performance/report.xlsx', archivedSection('safetyPerformance'), async (req, res) => {
     if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
       return res.status(403).json({ error: 'The 2026 Safety Performance report is currently available only to Myra Yu.' });
     }
@@ -637,26 +642,28 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
 
       const summary = workbook.addWorksheet('Executive Summary');
       summary.columns = [{ header: 'Measure', key: 'measure', width: 38 }, { header: '2026 Result', key: 'result', width: 26 }, { header: 'Interpretation', key: 'interpretation', width: 75 }];
+      const safety = res.locals?.safety || SAFETY_PERFORMANCE_2026;
+      const year = safety.annualComparison.find(row => row.year === 2026);
       summary.addRows([
-        { measure: 'Total incidents', result: 18, interpretation: 'Six more incidents than 2025.' },
-        { measure: 'OSHA-recordable cases', result: 13, interpretation: 'Five more recordables than 2025 and the highest count in the 2022–2026 comparison.' },
-        { measure: 'Total injury cost', result: 34396.08, interpretation: 'Above the unusually low 2025 result, but below every year from 2022 through 2024.' },
-        { measure: 'Cases with an identifiable prevention opportunity', result: '12 of 13', interpretation: 'The narrative review identified a potential equipment, housekeeping, ergonomics, work-method, PPE, or environmental control improvement. This does not assign employee fault.' },
-        { measure: 'Highest-frequency occurrence locations', result: 'Grand Rapids and Hudsonville', interpretation: 'Eight of 13 recordables, or 61.5%.' },
-        { measure: 'Highest-frequency causes', result: 'Object contact and forceful work', interpretation: 'Eight of 13 recordables, or 61.5%.' },
+        { measure: 'Total incidents', result: year.incidents },
+        { measure: 'OSHA-recordable cases', result: year.recordables },
+        { measure: 'Total injury cost', result: year.totalCost },
+        { measure: 'Source', result: safety.snapshot ? 'Version ' + safety.snapshot.version : 'Private draft', interpretation: safety.snapshot?.contentHash },
+        { measure: 'Business cutoff', result: safety.snapshot?.businessCutoff || '2026-12-31' },
+        { measure: 'Published', result: safety.snapshot?.publishedAt || 'Not published' },
       ]);
       summary.getColumn('result').numFmt = '$#,##0.00';
       summary.getCell('B2').numFmt = '0'; summary.getCell('B3').numFmt = '0'; summary.getCell('B5').numFmt = '@'; summary.getCell('B6').numFmt = '@'; summary.getCell('B7').numFmt = '@';
       headerStyle(summary);
 
       const locations = workbook.addWorksheet('Location Frequency');
-      locations.columns = [{ header: 'Occurrence Location', key: 'location', width: 34 }, { header: 'Recordable Cases', key: 'count', width: 20 }, { header: 'Share of 13 Cases', key: 'share', width: 22 }];
-      SAFETY_PERFORMANCE_2026.locationFrequency.forEach(row => locations.addRow({ ...row, share: row.share / 100 }));
+      locations.columns = [{ header: 'Occurrence Location', key: 'location', width: 34 }, { header: 'Recordable Cases', key: 'count', width: 20 }, { header: 'Share of Cases', key: 'share', width: 22 }];
+      safety.locationFrequency.forEach(row => locations.addRow({ ...row, share: row.share / 100 }));
       locations.getColumn('share').numFmt = '0.0%';
       headerStyle(locations);
 
       const causes = workbook.addWorksheet('Cause Frequency');
-      causes.columns = [{ header: 'Primary Cause Pattern', key: 'cause', width: 48 }, { header: 'Recordable Cases', key: 'count', width: 20 }, { header: 'Share of 13 Cases', key: 'share', width: 22 }, { header: 'Recommended Prevention Focus', key: 'focus', width: 72 }];
+      causes.columns = [{ header: 'Primary Cause Pattern', key: 'cause', width: 48 }, { header: 'Recordable Cases', key: 'count', width: 20 }, { header: 'Share of Cases', key: 'share', width: 22 }, { header: 'Recommended Prevention Focus', key: 'focus', width: 72 }];
       const causeFocus = {
         'Struck by / contact with object': 'Improve hand-clearance controls, equipment positioning, overhead clearance, lock verification, and physical warnings.',
         'Overexertion / strain / forceful work': 'Use lift assists, two-person handling, alternative tools, ergonomic task design, and body-mechanics coaching.',
@@ -664,20 +671,20 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
         'Slip / fall': 'Keep steps and access points clear, improve access methods, and inspect walking/working surfaces before use.',
         'Motor vehicle': 'Continue defensive-driving expectations and vehicle-incident review; the 2026 recordable was a third-party rear-end collision with limited direct control.',
       };
-      SAFETY_PERFORMANCE_2026.causeFrequency.forEach(row => causes.addRow({ ...row, share: row.share / 100, focus: causeFocus[row.cause] || '' }));
+      safety.causeFrequency.forEach(row => causes.addRow({ ...row, share: row.share / 100, focus: causeFocus[row.cause] || '' }));
       causes.getColumn('share').numFmt = '0.0%';
       headerStyle(causes);
 
-      const cases = workbook.addWorksheet('13 Recordable Cases');
+      const cases = workbook.addWorksheet('Recordable Cases');
       cases.columns = [
         { header: 'Incident Date', key: 'date', width: 16 }, { header: 'Employee', key: 'employee', width: 24 },
         { header: 'Occurrence Location', key: 'location', width: 24 }, { header: 'Job Title', key: 'jobTitle', width: 30 },
         { header: 'Primary Cause Pattern', key: 'cause', width: 38 }, { header: 'Body Area', key: 'body', width: 20 },
         { header: 'Prevention Opportunity', key: 'controlReview', width: 62 }, { header: 'Prevention Classification', key: 'classification', width: 28 },
       ];
-      SAFETY_PERFORMANCE_2026.recordableCases.forEach(row => cases.addRow({
+      safety.recordableCases.forEach(row => cases.addRow({
         ...row,
-        classification: row.employee === 'Alyssa Sowders' ? 'Limited direct control' : 'Identifiable prevention opportunity',
+        classification: /limited direct/i.test(row.controlReview) ? 'Limited direct control' : 'Identifiable prevention opportunity',
       }));
       headerStyle(cases);
       cases.getColumn('date').numFmt = 'mm/dd/yyyy';
@@ -699,7 +706,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     }
   });
 
-  router.get('/annual-assessment/2026/workforce-stability', async (req, res) => {
+  router.get('/annual-assessment/2026/workforce-stability', archivedSection('workforceStability'), async (req, res) => {
     if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
       return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
     }
@@ -707,11 +714,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     try {
       await client.connect();
       const db = client.db(databaseName);
-      if (!draftRequested(req) && shouldLoadAnnualSnapshot(2026, req.query?.version)) {
-        const snapshot = await loadAnnualSnapshot(db, 2026, req.query?.version);
-        const response = snapshotSection(snapshot, 'workforceStability');
-        if (response) return res.json(response);
-      }
+
       const [employees, terminationRecords, employmentChanges] = await Promise.all([
         db.collection('employees').find({}).toArray(),
         db.collection('employee_hr_termination').find({}).toArray(),
@@ -1033,7 +1036,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     }
   });
 
-  router.get('/annual-assessment/2026/talent-readiness/bench-strength', async (req, res) => {
+  router.get('/annual-assessment/2026/talent-readiness/bench-strength', archivedSection('benchStrength'), async (req, res) => {
     if (clean(req.adminSession?.email).toLowerCase() !== 'myu@royaltrailersales.com') {
       return res.status(403).json({ error: 'The 2026 Annual Assessment is currently a private draft for Myra Yu.' });
     }
@@ -1041,11 +1044,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
     try {
       await client.connect();
       const db = client.db(databaseName);
-      if (!draftRequested(req) && shouldLoadAnnualSnapshot(2026, req.query?.version)) {
-        const snapshot = await loadAnnualSnapshot(db, 2026, req.query?.version);
-        const response = snapshotSection(snapshot, 'benchStrength');
-        if (response) return res.json(response);
-      }
+
       const [employees, employmentChanges] = await Promise.all([
         db.collection('employees').find({}).toArray(),
         db.collection('employee_hr_employment_change').find({}).toArray(),
@@ -1344,9 +1343,10 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
       await client.connect();
       const db = client.db(databaseName);
       const today = easternDateKey();
-      const annualSnapshot = draftRequested(req) || !shouldLoadAnnualSnapshot(2026, req.query?.version, today)
+      const archiveRequired = !draftRequested(req) && shouldLoadAnnualSnapshot(2026, req.query?.version, today);
+      const annualSnapshot = !archiveRequired
         ? null
-        : await loadAnnualSnapshot(db, 2026, req.query?.version);
+        : await loadAnnualSnapshot(db, 2026, req.query?.version).catch(() => null);
       const novemberBackfill = await ensureNovemberSalaryEmploymentChanges(db);
       if (novemberBackfill.inserted || novemberBackfill.updated || novemberBackfill.employeesNotFound.length) console.info('November 1 salary Employment Change reconciliation:', novemberBackfill);
       const injuryDataLive = isInjuryDataLive(today);
@@ -1702,7 +1702,7 @@ function createExecutiveRouter({ uri, databaseName, requireExecutiveSession }) {
           completionRate: trainingAssigned ? Math.round(trainingCompleted / trainingAssigned * 100) : null,
           locations: trainingLocationRows,
         },
-        turnover: annualSnapshot?.data?.overviewTurnover ? structuredClone(annualSnapshot.data.overviewTurnover) : {
+        turnover: archiveRequired ? (validSection('overviewTurnover', annualSnapshot?.data?.overviewTurnover) ? structuredClone(annualSnapshot.data.overviewTurnover) : null) : {
           year: turnoverYear,
           q1: { status: 'Not Loaded', label: 'Q1 2026' },
           q2: { status: 'Not Loaded', label: 'Q2 2026' },

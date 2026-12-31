@@ -71,9 +71,13 @@ export default function TalentReadinessAssessment() {
   const [technicianDetail, setTechnicianDetail] = useState<{ title:string; members:TechnicianMember[] } | null>(null);
   const [mobilityDetail, setMobilityDetail] = useState<BenchStrength["internalMobility"]["categories"][number] | null>(null);
   useEffect(() => {
+    let active = true;
+    setBenchStrength(null); setBenchError("");
+
     api.get<BenchStrength>(`/executive/annual-assessment/2026/talent-readiness/bench-strength${versionSuffix}`)
-      .then((response) => setBenchStrength(response.data))
-      .catch((error) => setBenchError(error instanceof Error ? error.message : "Unable to load the analysis."));
+      .then((response) => active && setBenchStrength(response.data))
+      .catch((error) => active && setBenchError(error instanceof Error ? error.message : "Unable to load the analysis."));
+    return () => { active = false; };
   }, [versionSuffix]);
   const components = baseComponents.map(component => {
     if (component.number === "3" && benchStrength) return { ...component, score: benchStrength.organization.score, result: `${benchStrength.organization.managementShare.toFixed(1)}% management · ${benchStrength.organization.averageDirectReports.toFixed(1)} average direct reports` };
